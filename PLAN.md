@@ -1,0 +1,64 @@
+# Sidequest: tech stack and build plan
+
+Draft, 6 Dec 2026. Based on the app brief (`docs/BRIEF.md`). Nothing is built yet.
+
+## Tech stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| App | Next.js (App Router) + TypeScript | One build for phone and computer, every screen has its own URL, deploys well to Vercel. |
+| Styling | Tailwind CSS with CSS variables for themes | Light and dark mode from the device setting, client colours as variables, dense layout. |
+| Fonts | Familjen Grotesk (headings), Inter (text, tabular numbers) via next/font | Matches the brief. Loaded from the app itself, so no Google Fonts call from users' browsers. |
+| Database, sign-in, live updates | Supabase: Postgres, Auth (email link and Google), Realtime | Row Level Security makes each row readable and writable only by its owner. Realtime pushes changes to other open devices. |
+| Offline | IndexedDB on the device (Dexie) + a queue of unsent changes | Every change saves on the device first, then syncs. Built into the data layer from step 2, switched on fully in step 7. |
+| Home screen app | Web app manifest + service worker (Serwist) | "Add to home screen", works with bad signal. No app store. |
+| Dates | date-fns + date-fns-tz | Every calculation uses the user's own time zone and local "today". |
+| Morning email | Resend + a Vercel Cron job every 15 minutes | Sends to each user whose chosen local time has just passed. |
+| Tests | Vitest for the rules (overdue, next item, sort order, repeats, late payment); Playwright for the "done means" path | The rules section of the brief becomes a test file. |
+| Usage stats (step 8) | Vercel Web Analytics or Plausible | No cookies, no personal data. |
+| Payments (step 11) | Stripe Checkout + customer portal | Later, after testing. |
+
+## Design choices that affect everything later
+
+These are cheap to get right now and expensive to change later.
+
+- IDs are made on the device (UUIDs), so things created offline already have their final ID.
+- Every row has user_id, created_at, updated_at and deleted_at. Deletes are soft at first, so an offline device can learn about them. A nightly job removes them for good after 30 days.
+- Last write wins per row, using updated_at. That is enough for one person using two devices.
+- Repeating items are stored once, with a repeat rule. Occurrences are worked out on the device. Ticking off or changing one occurrence stores an exception row for that date, so the rest stay open. "Change all future ones" splits the series at that date.
+- Money is stored as an amount in minor units plus a currency code (for example 150000 + "SGD"). Totals are added up per currency and never mixed.
+- Each user's time zone is stored (taken from the browser at sign-up, editable). The morning email needs it on the server.
+
+## Database tables (step 1)
+
+- **profiles**: user id, display name, currency, time zone, field, morning email on or off and time, finished setup or not.
+- **clients**: name, colour (0 to 7 from the palette), contact name, email, phone, notes.
+- **projects**: title, client, role, stages (text list), current stage, status (active or done), summary, manual next step, fee amount, fee currency, fee type (fixed, hourly, day rate), payment status, invoice date, payment terms in days (default 30), notes, links (label and URL list), sort order, finished at.
+- **items**: title, kind (11 types), project, date, end date, time (free text), note, status (todo or done), gear list, asked on (for questions), repeat rule (none, weekly, every 2 weeks, monthly) and repeat end date.
+- **item_exceptions**: item, occurrence date, done or skipped, optional changed fields.
+- **stage_templates**: name, field, stages. The built-in templates live in the code; this table holds only the user's own.
+
+Every table has Row Level Security on, with one rule: user_id = auth.uid() for reading, adding, changing and deleting. A test checks that user B cannot read or change user A's rows.
+
+## Build order
+
+The brief's 11 steps, each finished and checked before the next.
+
+1. Setup, sign-in, database. Next.js app, Supabase project, email link and Google sign-in, signed-out and signed-in pages, the tables above with per-user rules, a privacy test, PWA manifest, fonts, colours, light and dark mode.
+2. Projects and clients: forms, Board with project cards, stage meter, client chips.
+3. Dates: add, edit, tick off, repeats. Project detail with the stage stepper.
+4. Today and Next 7 days panels, summary figures.
+5. Clients screen, Timeline, search.
+6. First-run setup, Settings, stage templates, morning email.
+7. Offline sync switched on, Money section, empty states, errors, celebration, phone polish.
+8. Privacy page, privacy-friendly usage stats.
+9. Deploy to Vercel, test on a real phone.
+10. Invite testers, "Send feedback" button.
+11. Stripe and the free-tier limit.
+
+## What I need from you
+
+- Node.js on this Mac. It isn't installed, so nothing can be built or run yet. See the options in chat.
+- A Supabase project (free tier is fine). Create it at supabase.com, then put its project URL and anon key in .env.local (I'll make a template). For Google sign-in, a Google Cloud OAuth client; I'll give step-by-step instructions when we get there. Email-link sign-in works without it.
+- Price (blank in the brief). Suggestion: US$5 a month or US$48 a year, shown in the user's currency, with the free tier at 3 active projects. Not needed until step 11.
+- Week start. The Timeline groups by week. Suggestion: Monday, with a setting later.
