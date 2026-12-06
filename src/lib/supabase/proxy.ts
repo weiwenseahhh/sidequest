@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "./env";
 
 /** Pages that need a signed-in user. Everything under these paths is protected. */
-export const APP_ROUTES = ["/board", "/clients", "/timeline", "/projects", "/dates"];
+export const APP_ROUTES = ["/board", "/clients", "/timeline", "/projects", "/dates", "/search"];
 
 function isAppRoute(pathname: string) {
   return APP_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
+import { ALL_CLIENTS, BOARD_FILTER_KEY } from "@/lib/board-filter";
 import { AgendaPanels } from "./agenda";
 import { Figures } from "./figures";
 import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
@@ -12,8 +13,8 @@ import { useProjectSummaries } from "@/lib/hooks/use-summaries";
 import { paymentBadge } from "@/lib/rules/money";
 import { finishedThisYear } from "@/lib/rules/projects";
 
-const FILTER_KEY = "sidequest:board-client";
-const ALL = "all";
+const FILTER_KEY = BOARD_FILTER_KEY;
+const ALL = ALL_CLIENTS;
 
 /** The client filter is remembered on this device. */
 function useRememberedFilter() {
@@ -72,7 +73,7 @@ export function Board() {
 
   const currency = profile?.currency ?? "USD";
   const completed = finishedThisYear(projects);
-  const toInvoice = finished.filter((p) => paymentBadge(p, currency)?.tone === "todo").length;
+  const toInvoice = finished.filter((p) => paymentBadge(p, currency, board.today)?.tone === "todo").length;
 
   const noProjects = (
     <div className="rounded-xl border border-dashed border-line bg-surface p-6 text-center sm:p-10">

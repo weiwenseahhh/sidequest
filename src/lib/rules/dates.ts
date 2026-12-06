@@ -81,3 +81,18 @@ export function countdown(date: ISODate, todayDate: ISODate = today()) {
   if (days > 1) return `in ${days}d`;
   return `${-days}d overdue`;
 }
+
+/** The Monday of the week a date falls in (weeks start on Monday). */
+export function weekStart(date: ISODate): ISODate {
+  const day = new Date(toUTC(date)).getUTCDay(); // 0 = Sunday
+  return addDays(date, -((day + 6) % 7));
+}
+
+/** "This week", "Next week", "Last week" or "Week of 21 Dec". */
+export function weekLabel(monday: ISODate, todayDate: ISODate = today()) {
+  const weeks = Math.round(daysBetween(weekStart(todayDate), monday) / 7);
+  if (weeks === 0) return "This week";
+  if (weeks === 1) return "Next week";
+  if (weeks === -1) return "Last week";
+  return `Week of ${formatShortDay(monday, todayDate)}`;
+}

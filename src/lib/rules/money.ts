@@ -1,4 +1,5 @@
 import type { FeeType, PaymentStatus, Project } from "../data/types";
+import { addDays, daysBetween, type ISODate } from "./dates";
 
 /** How many decimal places a currency uses (JPY 0, SGD 2, BHD 3). */
 export function currencyDigits(currency: string) {
@@ -97,25 +98,112 @@ export function feeText(
 }
 
 /**
+ * Days an invoice is past its payment terms (invoice date + terms), or null
+ * if it isn't invoiced, has no invoice date, or isn't late yet.
+ */
+export function paymentLateDays(
+  project: Pick<Project, "payment_status" | "invoice_date" | "payment_terms_days">,
+  todayDate: ISODate,
+) {
+  if (project.payment_status !== "invoiced" || !project.invoice_date) return null;
+  const due = addDays(project.invoice_date, project.payment_terms_days);
+  const late = daysBetween(due, todayDate);
+  return late > 0 ? late : null;
+}
+
+/**
  * The money line on a card. Invoicing happens at the end of a job, so:
  * still running → just the fee (quiet); finished but not invoiced → "To invoice";
- * invoiced → "Unpaid"; paid → nothing.
+ * invoiced → "Unpaid" ("Payment 5d late" in red once past its terms); paid → nothing.
  */
 export function paymentBadge(
   project: Pick<
     Project,
-    "fee_amount" | "fee_currency" | "fee_type" | "payment_status" | "status"
+    | "fee_amount"
+    | "fee_currency"
+    | "fee_type"
+    | "payment_status"
+    | "status"
+    | "invoice_date"
+    | "payment_terms_days"
   >,
   fallbackCurrency: string,
-): { text: string; tone: "quiet" | "todo" | "owed" } | null {
+  todayDate?: ISODate,
+): { text: string; tone: "quiet" | "todo" | "owed" | "late" } | null {
   if (project.payment_status === "paid") return null;
   if (project.payment_status === "invoiced") {
-    const owed = unpaidLabel(project, fallbackCurrency);
-    return { text: owed ?? "Unpaid", tone: "owed" };
+    const late = todayDate ? paymentLateDays(project, todayDate) : null;
+    const fee = feeText(project, fallbackCurrency);
+    if (late) return { text: `Payment ${late}d late${fee ? ` · ${fee}` : ""}`, tone: "late" };
+    return { text: unpaidLabel(project, fallbackCurrency) ?? "Unpaid", tone: "owed" };
   }
   const fee = feeText(project, fallbackCurrency);
   if (!fee) return null; // no fee (e.g. personal work): nothing to invoice
   return project.status === "done" ? { text: `To invoice · ${fee}`, tone: "todo" } : { text: fee, tone: "quiet" };
+}
+
+/** Amounts per currency. Different currencies are never added together. */
+export type Totals = Map<string, number>;
+
+export type MoneySummary = {
+  /** Invoiced and not yet paid. */
+  owed: Totals;
+  /** Invoiced and past the payment terms (also counted in `owed`). */
+  late: Totals;
+  lateCount: number;
+  /** Finished, with a fee, not invoiced yet. */
+  toInvoice: Totals;
+  /** Hourly or day-rate jobs with no amount: listed, not counted. */
+  uncounted: number;
+};
+
+/** Add up what's owed and what's still to invoice, per currency. */
+export function moneySummary(
+  projects: Project[],
+  fallbackCurrency: string,
+  todayDate: ISODate,
+): MoneySummary {
+  const summary: MoneySummary = {
+    owed: new Map(),
+    late: new Map(),
+    lateCount: 0,
+    toInvoice: new Map(),
+    uncounted: 0,
+  };
+  const add = (totals: Totals, p: Project) => {
+    const currency = p.fee_currency ?? fallbackCurrency;
+    totals.set(currency, (totals.get(currency) ?? 0) + p.fee_amount!);
+  };
+  for (const p of projects) {
+    if (p.deleted_at || p.payment_status === "paid") continue;
+    const invoiced = p.payment_status === "invoiced";
+    const finishedWithFee =
+      p.status === "done" && (p.fee_amount !== null || p.fee_type !== "fixed");
+    if (!invoiced && !finishedWithFee) continue;
+    if (p.fee_amount === null) {
+      if (p.fee_type !== "fixed") summary.uncounted += 1;
+      continue;
+    }
+    if (invoiced) {
+      add(summary.owed, p);
+      if (paymentLateDays(p, todayDate)) {
+        add(summary.late, p);
+        summary.lateCount += 1;
+      }
+    } else {
+      add(summary.toInvoice, p);
+    }
+  }
+  return summary;
+}
+
+/** "S$4,200 + US$300", biggest first; "–" when there's nothing. */
+export function formatTotals(totals: Totals) {
+  if (totals.size === 0) return "–";
+  return [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([currency, minor]) => formatMoney(minor, currency))
+    .join(" + ");
 }
 
 /** Every currency the browser knows, with names, for the currency picker. */

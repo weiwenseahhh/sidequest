@@ -2,7 +2,7 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 4 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones and several at once), a page for each project with its stages, and the Board's Today and Next 7 days panels with summary figures. The Clients screen, Timeline and search come in step 5.
+**Status: build step 5 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, and search. First-run setup, Settings and the morning email come in step 6.
 
 ---
 

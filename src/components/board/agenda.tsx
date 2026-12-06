@@ -10,7 +10,7 @@ import { countdown, formatDay, type ISODate } from "@/lib/rules/dates";
 import type { Occurrence } from "@/lib/rules/items";
 import { occurrenceHref } from "../occurrence-row";
 
-type Lookup = {
+export type Lookup = {
   projects: Map<string, Project>;
   clients: Map<string, Client>;
 };
@@ -101,7 +101,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /** One row: tick box, time, what it is, client and project, and a badge. Tapping it opens the project. */
-function AgendaRow({
+export function AgendaRow({
   o,
   today,
   lookup,
@@ -115,7 +115,7 @@ function AgendaRow({
   const { actions } = useData();
   const project = o.item.project_id ? lookup.projects.get(o.item.project_id) : undefined;
   const client = project?.client_id ? lookup.clients.get(project.client_id) : undefined;
-  const badge = agendaBadge(o, today);
+  const badge = o.done ? { text: "done", red: false } : agendaBadge(o, today);
   const href = project ? `/projects/${project.id}` : occurrenceHref(o);
   const when = showDate ? formatDay(o.date!, today) : null;
 
@@ -124,17 +124,22 @@ function AgendaRow({
       <label className="relative z-10 -my-1 -ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
         <input
           type="checkbox"
-          checked={false}
-          onChange={() => void actions.setDone(o.item, o.occurrenceDate, true)}
+          checked={o.done}
+          onChange={(e) => void actions.setDone(o.item, o.occurrenceDate, e.target.checked)}
           className="size-5 accent-[var(--accent-text)]"
         />
-        <span className="sr-only">Mark as done: {o.title}</span>
+        <span className="sr-only">
+          {o.done ? "Mark as not done: " : "Mark as done: "}
+          {o.title}
+        </span>
       </label>
       <div className="min-w-0 flex-1 pt-1.5">
         <p className="flex items-start justify-between gap-2">
           <Link
             href={href}
-            className="font-medium text-text no-underline after:absolute after:inset-0 after:content-['']"
+            className={`font-medium no-underline after:absolute after:inset-0 after:content-[''] ${
+              o.done ? "text-muted line-through" : "text-text"
+            }`}
           >
             {o.title}
           </Link>
