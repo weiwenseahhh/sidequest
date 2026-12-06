@@ -89,7 +89,7 @@ export function MoneyPanel({ project, prominent }: { project: Project; prominent
                 </button>
                 <button
                   type="button"
-                  className="text-sm text-muted underline"
+                  className="tap text-sm text-muted underline"
                   onClick={() =>
                     void actions.updateProject(project.id, { payment_status: "not_invoiced" })
                   }
@@ -160,7 +160,7 @@ function InvoiceForm({
 
   return (
     <form onSubmit={submit} noValidate className="mt-2 space-y-3">
-      <div className={`grid gap-3 ${wide ? "sm:grid-cols-3" : "sm:grid-cols-3 lg:grid-cols-1"}`}>
+      <div className={`grid grid-cols-1 gap-3 ${wide ? "sm:grid-cols-3" : "sm:grid-cols-3 lg:grid-cols-1"}`}>
         <label className="block space-y-1" htmlFor={`${id}-amount`}>
           <span className="block text-sm font-medium">Amount ({currency})</span>
           <input
@@ -212,7 +212,7 @@ function InvoiceForm({
           Mark as invoiced
         </button>
         {onCancel && (
-          <button type="button" className="text-sm text-muted underline" onClick={onCancel}>
+          <button type="button" className="tap text-sm text-muted underline" onClick={onCancel}>
             Not yet
           </button>
         )}

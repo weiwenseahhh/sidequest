@@ -34,7 +34,7 @@ export function TopBar() {
             href="/settings"
             aria-label="Settings"
             title="Settings"
-            className="flex min-h-11 items-center rounded-lg px-2 text-muted no-underline hover:bg-surface-2 hover:text-text sm:px-3"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-muted no-underline hover:bg-surface-2 hover:text-text sm:px-3"
           >
             <GearIcon className="size-5 lg:hidden" />
             <span className="hidden lg:inline">Settings</span>

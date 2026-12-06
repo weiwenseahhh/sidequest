@@ -130,3 +130,48 @@
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 font-medium text-text transition-colors hover:bg-surface-2 disabled:opacity-60;
   }
 }
+
+/* The finished-project celebration (src/components/celebration.tsx). */
+@keyframes celebrate-pop {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes celebrate-burst {
+  from {
+    transform: translate(-50%, -50%) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.celebrate-pop {
+  animation: celebrate-pop 220ms ease-out both;
+}
+.celebrate-piece {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: celebrate-burst 900ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebrate-piece {
+    display: none;
+  }
+}
+
+/* A text link or button on its own line: same look, but a 44px-tall tap area. */
+@utility tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}

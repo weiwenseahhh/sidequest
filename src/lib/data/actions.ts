@@ -219,7 +219,6 @@ export class DataActions {
     });
   }
 
-  /** Move to a stage (kept within the list of stages). */
   /** Write (or clear, with "") the note for one stage of a project. */
   async setStageNote(id: string, stageIndex: number, note: string) {
     const current = await this.db.projects.get(id);

@@ -1,10 +1,12 @@
 "use client";
 
+import { Loading } from "@/components/loading";
+import { useRouteId } from "@/lib/hooks/use-route-id";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ClientChip, RoleChip } from "@/components/client-chip";
 import { OccurrenceRow, occurrenceHref } from "@/components/occurrence-row";
+import { celebrate } from "@/components/celebration";
 import { MoneyPanel } from "@/components/money-panel";
 import { NoteEditor } from "@/components/note-editor";
 import { StageStepper } from "@/components/stage-stepper";
@@ -19,7 +21,7 @@ import { clientColor } from "@/lib/palette";
 const DONE_SHOWN = 30;
 
 export function ProjectDetail() {
-  const { id } = useParams<{ id: string }>();
+  const id = useRouteId();
   const project = useProject(id);
   const client = useClient(project?.client_id ?? "");
   const board = useProjectSummaries();
@@ -27,7 +29,7 @@ export function ProjectDetail() {
   const { actions } = useData();
 
   if (project === undefined || !board || (project === null && !status?.loaded)) {
-    return <p className="text-muted">Loading project…</p>;
+    return <Loading what="the project" />;
   }
   if (project === null || project.deleted_at) {
     return (
@@ -59,11 +61,11 @@ export function ProjectDetail() {
   return (
     <div className="space-y-6">
       <nav aria-label="Projects" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <Link href="/board">← Board</Link>
+        <Link href="/board" className="tap">← Board</Link>
         {order.length > 1 && at >= 0 && (
           <span className="ml-auto flex items-center gap-3">
             {prev ? (
-              <Link href={`/projects/${prev.id}`} title={prev.title}>
+              <Link href={`/projects/${prev.id}`} title={prev.title} className="tap">
                 ‹ Previous
               </Link>
             ) : (
@@ -73,7 +75,7 @@ export function ProjectDetail() {
               {at + 1} of {order.length}
             </span>
             {next ? (
-              <Link href={`/projects/${next.id}`} title={next.title}>
+              <Link href={`/projects/${next.id}`} title={next.title} className="tap">
                 Next ›
               </Link>
             ) : (
@@ -110,7 +112,10 @@ export function ProjectDetail() {
         <button
           type="button"
           className="btn-secondary"
-          onClick={() => void actions.setProjectStatus(project.id, finished ? "active" : "done")}
+          onClick={async () => {
+            await actions.setProjectStatus(project.id, finished ? "active" : "done");
+            if (!finished) celebrate(project.title);
+          }}
         >
           {finished ? "Reopen" : "Mark finished"}
         </button>
@@ -126,7 +131,7 @@ export function ProjectDetail() {
         onSaveNote={(stage, note) => actions.setStageNote(project.id, stage, note)}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <NextStep project={project} summary={summary} today={today} />
           {summary && <DateLists summary={summary} today={today} projectId={project.id} />}
@@ -326,7 +331,7 @@ function WaitingOn({
                 </div>
                 <button
                   type="button"
-                  className="btn-secondary min-h-9 px-3 text-sm"
+                  className="btn-secondary min-h-11 px-3 text-sm"
                   onClick={() => void actions.setDone(o.item, null, true)}
                 >
                   Answered
@@ -336,7 +341,7 @@ function WaitingOn({
           })}
         </ul>
       )}
-      <Link href={`/dates/new?project=${projectId}&kind=question`} className="mt-2 inline-block text-sm">
+      <Link href={`/dates/new?project=${projectId}&kind=question`} className="tap mt-1 min-w-11 text-sm">
         + Add
       </Link>
     </Panel>
@@ -354,7 +359,7 @@ function Links({ project }: { project: Project }) {
       <ul className="space-y-1">
         {links.map((l, i) => (
           <li key={`${i}-${l.url}`}>
-            <a href={l.url} target="_blank" rel="noopener noreferrer" className="break-words">
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="tap break-words">
               {l.label || l.url} ↗
             </a>
           </li>

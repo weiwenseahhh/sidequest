@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AgendaRow } from "@/components/board/agenda";
@@ -90,7 +91,7 @@ export function TimelineView() {
       </p>
 
       {!weeks ? (
-        <p className="text-muted">Loading your dates…</p>
+        <Loading what="your dates" />
       ) : weeks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line bg-surface p-6">
           <p className="font-medium">{options.all ? "No dates coming up." : "Nothing in the next 7 days."}</p>
@@ -128,7 +129,7 @@ export function TimelineView() {
                       key={day.date}
                       aria-label={isToday ? `Today, ${parts.weekday} ${parts.day} ${parts.month}` : `${parts.weekday} ${parts.day} ${parts.month}`}
                       role="group"
-                      className="grid grid-cols-[3.5rem_1fr] gap-3 py-3 sm:grid-cols-[5rem_1fr]"
+                      className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 py-3 sm:grid-cols-[5rem_minmax(0,1fr)]"
                     >
                       <div className="pt-1 text-center">
                         <div

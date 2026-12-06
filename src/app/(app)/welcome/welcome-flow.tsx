@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Loading } from "@/components/loading";
 import { StagePicker, toRows, type StageRow } from "@/components/forms/stage-picker";
 import { useClients, useData, useProfile, useSyncStatus } from "@/lib/data/provider";
 import { currencyOptions } from "@/lib/rules/money";
@@ -56,10 +57,10 @@ export function WelcomeFlow() {
   const chosenCurrency = currency ?? profile?.currency ?? "USD";
 
   if (!profile) {
-    return (
-      <p className="text-muted">
-        {status?.loaded ? "Couldn't load your settings. Check your connection." : "Getting things ready…"}
-      </p>
+    return status?.loaded ? (
+      <p className="text-muted">Couldn&apos;t load your settings. Check your connection.</p>
+    ) : (
+      <Loading what="your settings" />
     );
   }
 
@@ -247,7 +248,7 @@ function WorkChoice({ value, onChange }: { value: string; onChange: (id: string)
           <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">
             {group === "General" ? "Something else" : group}
           </h2>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {STAGE_TEMPLATES.filter((t) => t.group === group).map((t) => (
               <label
                 key={t.id}

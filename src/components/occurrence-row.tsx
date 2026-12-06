@@ -23,8 +23,8 @@ export function OccurrenceRow({ occurrence: o, today }: { occurrence: Occurrence
     : null;
 
   return (
-    <li className="flex gap-3 py-3">
-      <label className="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+    <li className="relative flex gap-3 py-3">
+      <label className="relative z-10 -m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center">
         <input
           type="checkbox"
           checked={o.done}
@@ -41,7 +41,7 @@ export function OccurrenceRow({ occurrence: o, today }: { occurrence: Occurrence
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={occurrenceHref(o)}
-            className={`font-medium text-text ${o.done ? "text-muted line-through" : ""}`}
+            className={`font-medium text-text after:absolute after:inset-0 after:content-[''] ${o.done ? "text-muted line-through" : ""}`}
           >
             {o.title}
           </Link>

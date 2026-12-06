@@ -361,7 +361,7 @@ export function ItemForm({
       </Field>
 
       {!onlyThisOne && (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Type">
             {(p) => (
               <select
@@ -402,7 +402,7 @@ export function ItemForm({
         </div>
       )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field
           label={isQuestion ? "Follow up on (optional)" : "Date"}
           error={errors.date}
@@ -471,7 +471,7 @@ export function ItemForm({
       )}
 
       {!onlyThisOne && !isQuestion && more.length === 0 && (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Repeat">
             {(p) => (
               <select
@@ -604,7 +604,7 @@ function MoreDates({
         <fieldset className="space-y-3 rounded-xl border border-line bg-surface p-4">
           <legend className="px-1 font-medium">Also on</legend>
           {rows.map((r, i) => (
-            <div key={r.key} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <label className="space-y-1">
                 <span className="block text-sm text-muted">Date {i + 2}</span>
                 <input

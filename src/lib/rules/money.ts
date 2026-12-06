@@ -217,3 +217,40 @@ export function currencyOptions(locale?: string) {
   }
   return codes.map((code) => ({ code, name: names?.of(code) ?? code }));
 }
+
+export type UnpaidInvoice = {
+  project: Project;
+  /** When payment is due (invoice date + terms), or null with no invoice date. */
+  due: ISODate | null;
+  lateDays: number | null;
+};
+
+/**
+ * Who owes you: invoiced projects (late ones first, then by due date) and
+ * finished jobs that still need an invoice (oldest finished first).
+ */
+export function moneyLists(projects: Project[], todayDate: ISODate) {
+  const live = projects.filter((p) => !p.deleted_at);
+  const unpaid: UnpaidInvoice[] = live
+    .filter((p) => p.payment_status === "invoiced")
+    .map((p) => ({
+      project: p,
+      due: p.invoice_date ? addDays(p.invoice_date, p.payment_terms_days) : null,
+      lateDays: paymentLateDays(p, todayDate),
+    }))
+    .sort(
+      (a, b) =>
+        (b.lateDays ?? 0) - (a.lateDays ?? 0) ||
+        (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+        a.project.title.localeCompare(b.project.title),
+    );
+  const toInvoice = live
+    .filter(
+      (p) =>
+        p.status === "done" &&
+        p.payment_status === "not_invoiced" &&
+        (p.fee_amount !== null || p.fee_type !== "fixed"),
+    )
+    .sort((a, b) => (a.finished_at ?? "").localeCompare(b.finished_at ?? ""));
+  return { unpaid, toInvoice };
+}

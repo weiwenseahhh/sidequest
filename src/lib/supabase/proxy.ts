@@ -12,6 +12,7 @@ export const APP_ROUTES = [
   "/search",
   "/settings",
   "/welcome",
+  "/view",
 ];
 
 function isAppRoute(pathname: string) {
