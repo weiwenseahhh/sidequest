@@ -4,7 +4,8 @@ import { useId, useState, type FormEvent } from "react";
 import { useData, useProfile } from "@/lib/data/provider";
 import type { Project } from "@/lib/data/types";
 import { addDays, formatDay, isValidDate, today } from "@/lib/rules/dates";
-import { feeText, moneyInputValue, parseMoney } from "@/lib/rules/money";
+import { useToday } from "@/lib/hooks/use-today";
+import { feeText, moneyInputValue, parseMoney, paymentLateDays } from "@/lib/rules/money";
 
 /**
  * Money on the project page. Invoicing happens at the end of a job: while a
@@ -17,6 +18,8 @@ export function MoneyPanel({ project, prominent }: { project: Project; prominent
   const currency = project.fee_currency ?? profile?.currency ?? "USD";
   const fee = feeText(project, currency);
   const [invoiceEarly, setInvoiceEarly] = useState(false);
+  const todayDate = useToday();
+  const late = paymentLateDays(project, todayDate);
 
   const finished = project.status === "done";
   // Ask for the invoice once a job with a fee is finished, or when asked to.
@@ -63,6 +66,9 @@ export function MoneyPanel({ project, prominent }: { project: Project; prominent
 
           {project.payment_status === "invoiced" && (
             <>
+              {late && (
+                <p className="font-semibold text-overdue">Payment {late}d late</p>
+              )}
               <p className="text-sm">
                 <span className="font-medium">Invoiced</span>
                 {project.invoice_date && (

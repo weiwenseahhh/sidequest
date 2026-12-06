@@ -11,6 +11,7 @@ const MONEY_CLASSES = {
   quiet: "text-muted tabular-nums",
   todo: "rounded-md border border-accent-text px-2 py-0.5 font-medium text-accent-text",
   owed: "rounded-md bg-surface-2 px-2 py-0.5 font-medium",
+  late: "rounded-md bg-overdue px-2 py-0.5 font-semibold text-overdue-ink",
 };
 
 const TONE_CLASSES = {
@@ -32,7 +33,7 @@ export function ProjectCard({
   summary: ProjectSummary | undefined;
   today: ISODate;
 }) {
-  const money = paymentBadge(project, currency);
+  const money = paymentBadge(project, currency, today);
   const color = client ? clientColor(client.color) : "var(--muted)";
   const overdue = summary?.overdueCount ?? 0;
   const next = summary?.next ?? null;
