@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
-import { useClients, useProfile, useProjects, useSyncStatus } from "@/lib/data/provider";
+import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
 import type { Client } from "@/lib/data/types";
 import { clientColor } from "@/lib/palette";
-import { finishedThisYear, sortProjects } from "@/lib/rules/projects";
+import { useProjectSummaries } from "@/lib/hooks/use-summaries";
+import { finishedThisYear } from "@/lib/rules/projects";
 
 const FILTER_KEY = "sidequest:board-client";
 const ALL = "all";
@@ -27,7 +28,8 @@ function useRememberedFilter() {
 }
 
 export function Board() {
-  const projects = useProjects();
+  const board = useProjectSummaries();
+  const projects = board?.projects;
   const clients = useClients();
   const profile = useProfile();
   const status = useSyncStatus();
@@ -41,16 +43,16 @@ export function Board() {
   const activeFilter = filter !== ALL && clientsById.has(filter) ? filter : ALL;
 
   const { active, finished } = useMemo(() => {
-    const visible = (projects ?? []).filter(
-      (p) => activeFilter === ALL || p.client_id === activeFilter,
-    );
+    const matches = (p: { client_id: string | null }) =>
+      activeFilter === ALL || p.client_id === activeFilter;
     return {
-      active: sortProjects(visible.filter((p) => p.status === "active")),
-      finished: visible
+      active: (board?.activeInOrder ?? []).filter(matches),
+      finished: (projects ?? [])
+        .filter(matches)
         .filter((p) => p.status === "done")
         .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? "")),
     };
-  }, [projects, activeFilter]);
+  }, [board, projects, activeFilter]);
 
   if (!projects || !clients) return <p className="text-muted">Loading your projects…</p>;
   if (projects.length === 0 && !status?.loaded) {
@@ -87,6 +89,8 @@ export function Board() {
                   project={p}
                   client={p.client_id ? clientsById.get(p.client_id) : undefined}
                   currency={currency}
+                  summary={board?.summaries.get(p.id)}
+                  today={board!.today}
                 />
               </div>
             </li>
@@ -118,6 +122,8 @@ export function Board() {
                     project={p}
                     client={p.client_id ? clientsById.get(p.client_id) : undefined}
                     currency={currency}
+                    summary={board?.summaries.get(p.id)}
+                    today={board!.today}
                   />
                 </div>
               </li>

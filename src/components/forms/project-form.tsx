@@ -207,15 +207,16 @@ export function ProjectForm({ project }: { project: Project | null }) {
         links,
         notes: text(draft.notes),
       };
-      if (project) await actions.updateProject(project.id, fields);
-      else await actions.createProject(fields);
+      const saved = project
+        ? await actions.updateProject(project.id, fields)
+        : await actions.createProject(fields);
 
       // This page is kept in the background after leaving it, so start fresh next time.
       const template = matchTemplate(stages);
       if (template) window.localStorage.setItem(LAST_TEMPLATE_KEY, template.id);
       setTouched(false);
       setDraft(draftFrom(null, "", defaultCurrency, startingStages(profileField)));
-      router.push("/board");
+      router.push(`/projects/${saved.id}`);
     } catch (e) {
       // Keep everything typed; just say what went wrong.
       setErrors({ save: `Couldn't save: ${e instanceof Error ? e.message : String(e)}` });
@@ -227,7 +228,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
   async function toggleFinished() {
     if (!project) return;
     await actions.setProjectStatus(project.id, project.status === "done" ? "active" : "done");
-    router.push("/board");
+    router.push(`/projects/${project.id}`);
   }
 
   async function remove() {

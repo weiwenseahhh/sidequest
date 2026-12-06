@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Client, Profile, Project, SyncedTable } from "./types";
+import type { Client, Item, ItemException, Profile, Project, SyncedTable } from "./types";
 
 /** A change saved on the device that hasn't reached the server yet. */
 export type OutboxEntry = {
@@ -20,6 +20,8 @@ export class SidequestDB extends Dexie {
   profiles!: Table<Profile, string>;
   clients!: Table<Client, string>;
   projects!: Table<Project, string>;
+  items!: Table<Item, string>;
+  item_exceptions!: Table<ItemException, string>;
   outbox!: Table<OutboxEntry, number>;
   meta!: Table<MetaEntry, string>;
 
@@ -31,6 +33,11 @@ export class SidequestDB extends Dexie {
       projects: "id, client_id, updated_at",
       outbox: "++seq, [table+rowId]",
       meta: "key",
+    });
+    // Step 3: dates.
+    this.version(2).stores({
+      items: "id, project_id, updated_at",
+      item_exceptions: "id, item_id, updated_at",
     });
   }
 }

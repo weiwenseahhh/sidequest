@@ -150,6 +150,26 @@ export function useClient(id: string) {
   return useLiveQuery(async () => (await db.clients.get(id)) ?? null, [db, id]);
 }
 
+/** All dates (items) that haven't been deleted. `undefined` while loading. */
+export function useItems() {
+  const { db } = useData();
+  return useLiveQuery(async () => (await db.items.toArray()).filter((i) => !i.deleted_at), [db]);
+}
+
+/** Ticks, skips and one-off changes for repeating items. */
+export function useItemExceptions() {
+  const { db } = useData();
+  return useLiveQuery(
+    async () => (await db.item_exceptions.toArray()).filter((e) => !e.deleted_at),
+    [db],
+  );
+}
+
+export function useItem(id: string) {
+  const { db } = useData();
+  return useLiveQuery(async () => (await db.items.get(id)) ?? null, [db, id]);
+}
+
 /** The person's profile (currency etc.), or null if it hasn't arrived yet. */
 export function useProfile() {
   const { db } = useData();
