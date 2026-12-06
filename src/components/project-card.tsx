@@ -59,7 +59,7 @@ export function ProjectCard({
           {client && <ClientChip client={client} />}
           {project.role && <RoleChip role={project.role} />}
           {overdue > 0 && (
-            <span className="ml-auto rounded-full bg-overdue px-2 py-0.5 text-sm font-semibold text-white">
+            <span className="ml-auto rounded-full bg-overdue px-2 py-0.5 text-sm font-semibold text-overdue-ink">
               {overdue} overdue
             </span>
           )}
