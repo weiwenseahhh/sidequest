@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useData, useItemExceptions, useProjects } from "@/lib/data/provider";
 import type { ItemInput } from "@/lib/data/actions";
 import type { Item, ItemKind, OccurrenceChanges, RepeatRule } from "@/lib/data/types";
 import { useToday } from "@/lib/hooks/use-today";
-import { formatDay, isValidDate } from "@/lib/rules/dates";
+import { addDays, daysBetween, formatDay, isValidDate } from "@/lib/rules/dates";
 import { GEAR_KINDS, KIND_LABELS, REPEAT_LABELS, expandOccurrences } from "@/lib/rules/items";
 import { ConfirmDeleteButton, Field } from "./fields";
 
@@ -24,9 +24,16 @@ type Draft = {
   gear: string;
   askedOn: string;
   note: string;
+  /** More dates for the same thing (new dates only), e.g. every night of a run of shows. */
+  more: MoreDate[];
 };
 
-type Errors = Partial<Record<"title" | "date" | "endDate" | "until" | "askedOn" | "save", string>>;
+type MoreDate = { key: string; date: string; time: string };
+
+let moreKey = 0;
+const newMoreKey = () => `more-${++moreKey}`;
+
+type Errors = Partial<Record<"title" | "date" | "endDate" | "until" | "askedOn" | "more" | "save", string>>;
 
 const KIND_GROUPS: { label: string; kinds: ItemKind[] }[] = [
   { label: "Things to do", kinds: ["task", "deadline", "target_date"] },
@@ -58,6 +65,7 @@ function draftFrom(
     gear: (item?.gear ?? []).join("\n"),
     askedOn: item?.asked_on ?? (kind === "question" ? todayDate : ""),
     note: (shown ? shown.note : item?.note) ?? "",
+    more: [],
   };
 }
 
@@ -102,6 +110,8 @@ export function ItemForm({
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
 
   // Data loads a moment after the form appears: fill in what arrived, unless
   // the person has already started typing.
@@ -118,6 +128,7 @@ export function ItemForm({
       setErrors({});
       setScope("this");
       setConfirmDelete(false);
+      setNotice(null);
     },
     [],
   );
@@ -144,6 +155,7 @@ export function ItemForm({
       if (key === "kind" && value === "question" && !d.askedOn) next.askedOn = todayDate;
       return next;
     });
+    setNotice(null);
     setErrors((e) => {
       if (!(key in e) && !e.save) return e;
       const next = { ...e };
@@ -154,6 +166,22 @@ export function ItemForm({
   };
 
   const isQuestion = draft.kind === "question";
+  // Several dates at once: only when adding, and not for questions or repeats.
+  const canAddMore = !item && !isQuestion && draft.repeat === "none";
+  const more = canAddMore ? draft.more : [];
+
+  const setMore = (rows: MoreDate[]) => {
+    setTouched(true);
+    setNotice(null);
+    setErrors((e) => {
+      if (!e.more && !e.save) return e;
+      const next = { ...e };
+      delete next.more;
+      delete next.save;
+      return next;
+    });
+    setDraft((d) => ({ ...d, more: rows }));
+  };
   const showGear = GEAR_KINDS.includes(draft.kind) || draft.gear.trim() !== "";
 
   function validate() {
@@ -172,6 +200,8 @@ export function ItemForm({
       }
       if (draft.repeat !== "none" && !draft.date) next.date = "A repeating date needs a first date.";
       if (draft.askedOn && !isValidDate(draft.askedOn)) next.askedOn = "Pick a date.";
+      const missing = more.findIndex((r) => !isValidDate(r.date) && (r.date || r.time.trim()));
+      if (missing >= 0) next.more = `Pick a date for date ${missing + 2}, or remove it.`;
     }
     return next;
   }
@@ -199,6 +229,7 @@ export function ItemForm({
   function leave(projectId: string | null) {
     // Start fresh next time this page is opened.
     setTouched(false);
+    setNotice(null);
     setScope("this");
     setDraft(draftFrom(null, null, { projectId: null, kind: null, date: null }, todayDate));
     router.push(projectId ? `/projects/${projectId}` : "/board");
@@ -206,6 +237,8 @@ export function ItemForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const another =
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
     const found = validate();
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -215,6 +248,28 @@ export function ItemForm({
       const input = fields();
       if (!item) {
         await actions.createItem(input);
+        // The other dates: same details, their own date and time.
+        const span = input.end_date && input.date ? daysBetween(input.date, input.end_date) : null;
+        const extra = more.filter((r) => isValidDate(r.date));
+        for (const r of extra) {
+          await actions.createItem({
+            ...input,
+            date: r.date,
+            end_date: span !== null ? addDays(r.date, span) : null,
+            time_label: text(r.time),
+          });
+        }
+        if (another) {
+          // Keep the project, type, time and bring list; clear what changes.
+          const count = extra.length + 1;
+          setNotice(
+            `Added “${input.title.trim()}”${count > 1 ? ` on ${count} dates` : ""}. Add the next one below.`,
+          );
+          setErrors({});
+          setDraft((d) => ({ ...d, title: "", date: "", endDate: "", note: "", more: [] }));
+          titleRef.current?.focus();
+          return;
+        }
       } else if (onlyThisOne && occurrence) {
         // Store only what differs from the rest of the series.
         const changes: OccurrenceChanges = {};
@@ -285,10 +340,17 @@ export function ItemForm({
         </fieldset>
       )}
 
+      {notice && (
+        <p role="status" className="rounded-lg border border-line bg-surface px-4 py-3 font-medium">
+          ✓ {notice}
+        </p>
+      )}
+
       <Field label="What is it?" error={errors.title}>
         {(p) => (
           <input
             {...p}
+            ref={titleRef}
             className="input"
             value={draft.title}
             onChange={(e) => set("title", e.target.value)}
@@ -399,7 +461,16 @@ export function ItemForm({
         </Field>
       )}
 
-      {!onlyThisOne && !isQuestion && (
+      {canAddMore && (
+        <MoreDates
+          rows={draft.more}
+          error={errors.more}
+          onChange={setMore}
+          newRow={() => ({ key: newMoreKey(), date: "", time: draft.time })}
+        />
+      )}
+
+      {!onlyThisOne && !isQuestion && more.length === 0 && (
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Repeat">
             {(p) => (
@@ -474,8 +545,13 @@ export function ItemForm({
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <button type="submit" className="btn-primary" disabled={saving}>
-          {saving ? "Saving…" : item ? "Save changes" : "Add"}
+          {saving ? "Saving…" : item ? "Save changes" : more.some((r) => r.date) ? `Add ${more.filter((r) => r.date).length + 1} dates` : "Add"}
         </button>
+        {!item && (
+          <button type="submit" value="another" className="btn-secondary" disabled={saving}>
+            Save and add another
+          </button>
+        )}
         <button
           type="button"
           className="btn-secondary"
@@ -496,5 +572,84 @@ export function ItemForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Extra dates for the same thing, each with its own time. */
+function MoreDates({
+  rows,
+  error,
+  onChange,
+  newRow,
+}: {
+  rows: MoreDate[];
+  error?: string;
+  onChange: (rows: MoreDate[]) => void;
+  newRow: () => MoreDate;
+}) {
+  const lastDateRef = useRef<HTMLInputElement>(null);
+  const wantFocus = useRef(false);
+  useEffect(() => {
+    if (!wantFocus.current) return;
+    wantFocus.current = false;
+    lastDateRef.current?.focus();
+  }, [rows.length]);
+
+  const update = (key: string, patch: Partial<MoreDate>) =>
+    onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  return (
+    <div className="space-y-2">
+      {rows.length > 0 && (
+        <fieldset className="space-y-3 rounded-xl border border-line bg-surface p-4">
+          <legend className="px-1 font-medium">Also on</legend>
+          {rows.map((r, i) => (
+            <div key={r.key} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <label className="space-y-1">
+                <span className="block text-sm text-muted">Date {i + 2}</span>
+                <input
+                  ref={i === rows.length - 1 ? lastDateRef : undefined}
+                  type="date"
+                  className="input"
+                  value={r.date}
+                  onChange={(e) => update(r.key, { date: e.target.value })}
+                />
+              </label>
+              <label className="col-start-1 row-start-2 space-y-1 sm:col-start-auto sm:row-start-auto">
+                <span className="block text-sm text-muted">Time {i + 2}</span>
+                <input
+                  className="input"
+                  value={r.time}
+                  onChange={(e) => update(r.key, { time: e.target.value })}
+                  autoComplete="off"
+                />
+              </label>
+              <button
+                type="button"
+                aria-label={`Remove date ${i + 2}`}
+                onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
+                className="col-start-2 row-span-2 row-start-1 inline-flex size-11 items-center justify-center self-end rounded-lg border border-line text-muted hover:bg-surface-2 sm:col-start-auto sm:row-span-1 sm:row-start-auto"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </fieldset>
+      )}
+      {error && <p className="text-sm text-overdue">{error}</p>}
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={() => {
+          wantFocus.current = true;
+          onChange([...rows, newRow()]);
+        }}
+      >
+        + Add another date
+      </button>
+      {rows.length === 0 && (
+        <p className="text-sm text-muted">For a run of shows or a block of sessions: same details, different dates.</p>
+      )}
+    </div>
   );
 }
