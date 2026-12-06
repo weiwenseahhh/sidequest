@@ -56,15 +56,52 @@ export type Project = BaseRow & {
   finished_at: string | null;
 };
 
+export const ITEM_KINDS = [
+  "task",
+  "deadline",
+  "target_date",
+  "session",
+  "show",
+  "rehearsal",
+  "meeting",
+  "lesson",
+  "event",
+  "travel",
+  "question",
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+export type RepeatRule = "none" | "weekly" | "biweekly" | "monthly";
+
+/** Anything with a date, or a question you're waiting on. */
+export type Item = BaseRow & {
+  title: string;
+  kind: ItemKind;
+  project_id: string | null;
+  date: string | null; // YYYY-MM-DD; optional for questions
+  end_date: string | null; // for multi-day things
+  time_label: string | null; // free text, e.g. "7pm-10pm"
+  note: string | null;
+  status: "todo" | "done";
+  gear: string[];
+  asked_on: string | null; // questions: when it was asked
+  repeat_rule: RepeatRule;
+  repeat_until: string | null;
+};
+
+/** What can be changed for a single occurrence of a repeating item. */
+export type OccurrenceChanges = Partial<Pick<Item, "title" | "date" | "time_label" | "note">>;
+
+/** One occurrence of a repeating item ticked off, skipped (deleted) or changed. */
+export type ItemException = BaseRow & {
+  item_id: string;
+  occurrence_date: string; // the date it would normally fall on
+  status: "done" | "skipped" | null;
+  changes: OccurrenceChanges;
+};
+
 /** Tables kept on the device and synced, in the order they must be sent
  *  (a client must reach the server before a project that links to it). */
-export const SYNCED_TABLES = ["profiles", "clients", "projects"] as const;
+export const SYNCED_TABLES = ["profiles", "clients", "projects", "items", "item_exceptions"] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
-
-export type RowFor<T extends SyncedTable> = T extends "profiles"
-  ? Profile
-  : T extends "clients"
-    ? Client
-    : Project;
 
 export const DEFAULT_STAGES = ["Brief", "In progress", "Client review", "Revisions", "Delivered"];

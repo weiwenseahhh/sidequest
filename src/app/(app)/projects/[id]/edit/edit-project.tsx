@@ -24,8 +24,8 @@ export function EditProject() {
   }
   return (
     <div className="space-y-6">
-      <Link href="/board" className="text-sm">
-        ← Board
+      <Link href={`/projects/${project.id}`} className="text-sm">
+        ← {project.title}
       </Link>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Edit project</h1>
       <ProjectForm key={project.id} project={project} />

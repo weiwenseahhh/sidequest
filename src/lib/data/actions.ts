@@ -1,10 +1,22 @@
 import type { SidequestDB } from "./db";
 import type { SyncEngine } from "./sync";
-import { DEFAULT_STAGES, type Client, type Project, type SyncedTable } from "./types";
+import {
+  DEFAULT_STAGES,
+  type Client,
+  type Item,
+  type ItemException,
+  type OccurrenceChanges,
+  type Project,
+  type SyncedTable,
+} from "./types";
+import { addDays, daysBetween } from "../rules/dates";
 import { clampStage, nextSortOrder, pickClientColor } from "../rules/projects";
 
 export type ClientInput = Pick<Client, "name"> &
   Partial<Pick<Client, "color" | "contact_name" | "email" | "phone" | "notes">>;
+
+export type ItemInput = Pick<Item, "title" | "kind"> &
+  Partial<Omit<Item, "id" | "user_id" | "created_at" | "updated_at" | "deleted_at" | "title" | "kind">>;
 
 export type ProjectInput = Pick<Project, "title"> &
   Partial<
@@ -15,6 +27,20 @@ const now = () => new Date().toISOString();
 
 function newId() {
   return crypto.randomUUID();
+}
+
+/**
+ * The same id for the same occurrence on every device (item + date), so two
+ * offline devices ticking the same occurrence don't create two rows.
+ */
+export async function exceptionId(itemId: string, occurrenceDate: string) {
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${itemId}|${occurrenceDate}`)),
+  ).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50; // version 5 (name-based)
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /**
@@ -122,10 +148,145 @@ export class DataActions {
     });
   }
 
-  /** Soft delete. (Its dates are removed too once dates exist, in step 3.) */
+  /** Move to a stage (kept within the list of stages). */
+  async setProjectStage(id: string, stage: number) {
+    return this.updateProject(id, { stage });
+  }
+
+  /** Soft delete, together with the project's dates. */
   async deleteProject(id: string) {
     const current = await this.db.projects.get(id);
     if (!current) return;
-    await this.save("projects", [{ ...current, deleted_at: now(), updated_at: now() }]);
+    const time = now();
+    const items = (await this.db.items.where("project_id").equals(id).toArray()).filter(
+      (i) => !i.deleted_at,
+    );
+    if (items.length > 0) {
+      await this.save(
+        "items",
+        items.map((i) => ({ ...i, deleted_at: time, updated_at: time })),
+      );
+    }
+    await this.save("projects", [{ ...current, deleted_at: time, updated_at: time }]);
+  }
+
+  // --- dates (items) ----------------------------------------------------------
+
+  async createItem(input: ItemInput): Promise<Item> {
+    const item: Item = {
+      ...this.base(),
+      title: input.title.trim(),
+      kind: input.kind,
+      project_id: input.project_id ?? null,
+      date: input.date ?? null,
+      end_date: input.end_date ?? null,
+      time_label: input.time_label ?? null,
+      note: input.note ?? null,
+      status: input.status ?? "todo",
+      gear: input.gear ?? [],
+      asked_on: input.asked_on ?? null,
+      repeat_rule: input.repeat_rule ?? "none",
+      repeat_until: input.repeat_until ?? null,
+    };
+    await this.save("items", [item]);
+    return item;
+  }
+
+  async updateItem(id: string, patch: Partial<ItemInput>) {
+    const current = await this.db.items.get(id);
+    if (!current) throw new Error("That date no longer exists.");
+    const next: Item = { ...current, ...patch, updated_at: now() };
+    if (patch.title !== undefined) next.title = patch.title.trim();
+    await this.save("items", [next]);
+    return next;
+  }
+
+  /** Delete a whole item (every occurrence, if it repeats). */
+  async deleteItem(id: string) {
+    const current = await this.db.items.get(id);
+    if (!current) return;
+    await this.save("items", [{ ...current, deleted_at: now(), updated_at: now() }]);
+  }
+
+  private async upsertException(
+    itemId: string,
+    occurrenceDate: string,
+    patch: Partial<Pick<ItemException, "status" | "changes">>,
+  ) {
+    const id = await exceptionId(itemId, occurrenceDate);
+    const existing = await this.db.item_exceptions.get(id);
+    const time = now();
+    const row: ItemException = existing
+      ? { ...existing, ...patch, deleted_at: null, updated_at: time }
+      : {
+          id,
+          user_id: this.userId,
+          created_at: time,
+          updated_at: time,
+          deleted_at: null,
+          item_id: itemId,
+          occurrence_date: occurrenceDate,
+          status: patch.status ?? null,
+          changes: patch.changes ?? {},
+        };
+    await this.save("item_exceptions", [row]);
+    return row;
+  }
+
+  /**
+   * Tick off (or un-tick) one occurrence. For a repeating item only that
+   * date is ticked; the rest stay open.
+   */
+  async setDone(item: Item, occurrenceDate: string | null, done: boolean) {
+    if (item.repeat_rule === "none" || !occurrenceDate) {
+      return this.updateItem(item.id, { status: done ? "done" : "todo" });
+    }
+    return this.upsertException(item.id, occurrenceDate, { status: done ? "done" : null });
+  }
+
+  /**
+   * Change only one occurrence of a repeating item. `changes` is the full set
+   * of differences from the series (anything left out goes back to normal).
+   */
+  async editOccurrence(item: Item, occurrenceDate: string, changes: OccurrenceChanges) {
+    return this.upsertException(item.id, occurrenceDate, { changes });
+  }
+
+  /** Delete only one occurrence of a repeating item. */
+  async skipOccurrence(item: Item, occurrenceDate: string) {
+    return this.upsertException(item.id, occurrenceDate, { status: "skipped" });
+  }
+
+  /**
+   * "Change all future ones": the series stops the day before this
+   * occurrence, and a new series with the changes starts from it.
+   * From the very first occurrence, the whole series is simply changed.
+   */
+  async editFuture(item: Item, occurrenceDate: string, patch: Partial<ItemInput>) {
+    if (!item.date || occurrenceDate <= item.date) return this.updateItem(item.id, patch);
+    await this.updateItem(item.id, { repeat_until: addDays(occurrenceDate, -1) });
+    const copy: ItemInput = {
+      title: item.title,
+      kind: item.kind,
+      project_id: item.project_id,
+      end_date: item.end_date,
+      time_label: item.time_label,
+      note: item.note,
+      gear: item.gear,
+      asked_on: item.asked_on,
+      repeat_rule: item.repeat_rule,
+      repeat_until: item.repeat_until,
+    };
+    // A multi-day item keeps its length in the new series.
+    if (item.end_date && item.date) {
+      copy.end_date = addDays(occurrenceDate, daysBetween(item.date, item.end_date));
+    }
+    return this.createItem({ ...copy, date: occurrenceDate, ...patch });
+  }
+
+  /** "Delete this and all future ones". */
+  async deleteFuture(item: Item, occurrenceDate: string) {
+    if (!item.date || occurrenceDate <= item.date) return this.deleteItem(item.id);
+    return this.updateItem(item.id, { repeat_until: addDays(occurrenceDate, -1) });
   }
 }

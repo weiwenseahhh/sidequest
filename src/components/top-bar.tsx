@@ -21,6 +21,11 @@ export function TopBar() {
           </Suspense>
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <Link href="/dates/new" className="btn-secondary px-3 no-underline">
+            <span aria-hidden="true">+</span>
+            <span className="sm:hidden">Date</span>
+            <span className="hidden sm:inline">Add date</span>
+          </Link>
           <Link href="/projects/new" className="btn-primary px-3 no-underline">
             New project
           </Link>
