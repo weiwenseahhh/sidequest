@@ -9,6 +9,7 @@ import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
 import type { Client } from "@/lib/data/types";
 import { clientColor } from "@/lib/palette";
 import { useProjectSummaries } from "@/lib/hooks/use-summaries";
+import { paymentBadge } from "@/lib/rules/money";
 import { finishedThisYear } from "@/lib/rules/projects";
 
 const FILTER_KEY = "sidequest:board-client";
@@ -71,6 +72,7 @@ export function Board() {
 
   const currency = profile?.currency ?? "USD";
   const completed = finishedThisYear(projects);
+  const toInvoice = finished.filter((p) => paymentBadge(p, currency)?.tone === "todo").length;
 
   const noProjects = (
     <div className="rounded-xl border border-dashed border-line bg-surface p-6 text-center sm:p-10">
@@ -130,6 +132,11 @@ export function Board() {
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 font-medium">
             <span>
               Finished ({finished.length})
+              {toInvoice > 0 && (
+                <span className="ml-2 rounded-md border border-accent-text px-2 py-0.5 text-sm text-accent-text">
+                  {toInvoice} to invoice
+                </span>
+              )}
             </span>
             <span className="text-sm font-normal text-muted">
               {completed === 1 ? "1 quest" : `${completed} quests`} completed this year

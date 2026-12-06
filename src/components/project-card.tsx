@@ -3,9 +3,15 @@ import type { Client, Project } from "@/lib/data/types";
 import { clientColor } from "@/lib/palette";
 import { countdown, formatShortDay, type ISODate } from "@/lib/rules/dates";
 import { keyDateLabel, type ProjectSummary } from "@/lib/rules/items";
-import { unpaidLabel } from "@/lib/rules/money";
+import { paymentBadge } from "@/lib/rules/money";
 import { ClientChip, RoleChip } from "./client-chip";
 import { StageMeter } from "./stage-meter";
+
+const MONEY_CLASSES = {
+  quiet: "text-muted tabular-nums",
+  todo: "rounded-md border border-accent-text px-2 py-0.5 font-medium text-accent-text",
+  owed: "rounded-md bg-surface-2 px-2 py-0.5 font-medium",
+};
 
 const TONE_CLASSES = {
   red: "font-semibold text-overdue",
@@ -26,7 +32,7 @@ export function ProjectCard({
   summary: ProjectSummary | undefined;
   today: ISODate;
 }) {
-  const unpaid = unpaidLabel(project, currency);
+  const money = paymentBadge(project, currency);
   const color = client ? clientColor(client.color) : "var(--muted)";
   const overdue = summary?.overdueCount ?? 0;
   const next = summary?.next ?? null;
@@ -50,7 +56,7 @@ export function ProjectCard({
       project.next_step
     );
 
-  const hasFooter = keyDate || waiting > 0 || unpaid;
+  const hasFooter = keyDate || waiting > 0 || money;
 
   return (
     <article className="relative flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm focus-within:ring-2 focus-within:ring-accent-text hover:border-muted">
@@ -85,9 +91,7 @@ export function ProjectCard({
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line pt-3 text-sm">
           {keyDate && <span className={TONE_CLASSES[keyDate.tone]}>{keyDate.text}</span>}
           {waiting > 0 && <span className="text-muted">{waiting} waiting</span>}
-          {unpaid && (
-            <span className="ml-auto rounded-md bg-surface-2 px-2 py-0.5 font-medium">{unpaid}</span>
-          )}
+          {money && <span className={`ml-auto ${MONEY_CLASSES[money.tone]}`}>{money.text}</span>}
         </div>
       )}
     </article>

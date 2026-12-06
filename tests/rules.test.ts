@@ -5,6 +5,7 @@ import {
   formatMoney,
   moneyInputValue,
   parseMoney,
+  paymentBadge,
   unpaidLabel,
 } from "@/lib/rules/money";
 import {
@@ -148,6 +149,26 @@ describe("money", () => {
     expect(unpaidLabel(project({ fee_amount: 150000, payment_status: "paid" }), "USD")).toBeNull();
     expect(unpaidLabel(project(), "USD")).toBeNull();
     expect(unpaidLabel(project({ fee_type: "hourly" }), "USD")).toBe("Unpaid · hourly");
+  });
+
+  it("leaves invoicing until the job is finished", () => {
+    const fee = { fee_amount: 240000, fee_currency: "USD" };
+    expect(paymentBadge(project(fee), "USD")).toEqual({ text: expect.stringMatching(/2,400$/), tone: "quiet" });
+    expect(paymentBadge(project({ ...fee, status: "done" }), "USD")).toEqual({
+      text: expect.stringMatching(/^To invoice · .*2,400$/),
+      tone: "todo",
+    });
+    expect(paymentBadge(project({ status: "done" }), "USD")).toBeNull(); // no fee, nothing to invoice
+    expect(paymentBadge(project({ status: "done", fee_type: "day_rate" }), "USD")).toEqual({
+      text: "To invoice · Day rate",
+      tone: "todo",
+    });
+    expect(paymentBadge(project({ ...fee, payment_status: "invoiced" }), "USD")).toEqual({
+      text: expect.stringMatching(/^Unpaid · /),
+      tone: "owed",
+    });
+    expect(paymentBadge(project({ ...fee, status: "done", payment_status: "paid" }), "USD")).toBeNull();
+    expect(paymentBadge(project(), "USD")).toBeNull();
   });
 });
 

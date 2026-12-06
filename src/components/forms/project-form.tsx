@@ -127,6 +127,10 @@ export function ProjectForm({ project }: { project: Project | null }) {
   }, [confirmDelete]);
 
   const currencies = useMemo(() => currencyOptions(), []);
+  // Invoicing happens at the end of a job: only shown once there is one to record.
+  const showInvoice = Boolean(
+    project && (project.status === "done" || project.payment_status !== "not_invoiced"),
+  );
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setTouched(true);
@@ -295,7 +299,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
       </section>
 
       <fieldset className="space-y-5 rounded-xl border border-line bg-surface p-4">
-        <legend className="px-1 font-heading text-lg font-semibold">Money</legend>
+        <legend className="px-1 font-heading text-lg font-semibold">Fee</legend>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field
             label="Fee"
@@ -341,46 +345,52 @@ export function ProjectForm({ project }: { project: Project | null }) {
             )}
           </Field>
         </div>
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="Payment">
-            {(p) => (
-              <select
-                {...p}
-                className="input"
-                value={draft.paymentStatus}
-                onChange={(e) => set("paymentStatus", e.target.value as PaymentStatus)}
-              >
-                {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Invoice date">
-            {(p) => (
-              <input
-                {...p}
-                type="date"
-                className="input"
-                value={draft.invoiceDate}
-                onChange={(e) => set("invoiceDate", e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Payment terms (days)" error={errors.paymentTerms}>
-            {(p) => (
-              <input
-                {...p}
-                className="input"
-                inputMode="numeric"
-                value={draft.paymentTerms}
-                onChange={(e) => set("paymentTerms", e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
+        {showInvoice ? (
+          <div className="grid gap-5 sm:grid-cols-3">
+            <Field label="Payment">
+              {(p) => (
+                <select
+                  {...p}
+                  className="input"
+                  value={draft.paymentStatus}
+                  onChange={(e) => set("paymentStatus", e.target.value as PaymentStatus)}
+                >
+                  {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Invoice date">
+              {(p) => (
+                <input
+                  {...p}
+                  type="date"
+                  className="input"
+                  value={draft.invoiceDate}
+                  onChange={(e) => set("invoiceDate", e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Payment terms (days)" error={errors.paymentTerms}>
+              {(p) => (
+                <input
+                  {...p}
+                  className="input"
+                  inputMode="numeric"
+                  value={draft.paymentTerms}
+                  onChange={(e) => set("paymentTerms", e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            You&apos;ll record the invoice when you mark the project finished.
+          </p>
+        )}
       </fieldset>
 
       <fieldset className="space-y-3">
