@@ -2,7 +2,7 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 1 of 11** – sign-in, the database with privacy rules, and an empty Board. Nothing else yet.
+**Status: build step 2 of 11** – sign-in, the private database, creating and editing projects and clients, and the Board with project cards. Dates come in step 3.
 
 ---
 
@@ -12,7 +12,9 @@ A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs
 | --- | --- |
 | `src/app/sign-in` | The sign-in page (email link or Google). |
 | `src/app/auth/callback` | Where sign-in links and Google send people back to. |
-| `src/app/(app)/board`, `clients`, `timeline` | The signed-in screens. Only Board exists so far; the others are placeholders. |
+| `src/app/(app)/board`, `projects`, `clients`, `timeline` | The signed-in screens: the Board, the project and client forms, a simple client list. Timeline is a placeholder. |
+| `src/lib/data` | Saves every change on the device first (IndexedDB), then syncs it with Supabase. |
+| `src/lib/rules` | The app's rules (stages, Board order, money, client colours), each with tests. |
 | `src/proxy.ts` | Runs before every page. Sends signed-out visitors to sign-in and signed-in visitors to the Board. (Next.js 16 renamed "middleware" to "proxy" – same thing.) |
 | `src/app/globals.css` | Colours (light and dark), the warm-yellow accent, red for overdue, the 8 client colours. |
 | `src/app/manifest.ts`, `public/icons` | Lets people "Add to Home Screen". |
