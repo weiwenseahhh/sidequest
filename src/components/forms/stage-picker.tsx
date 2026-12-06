@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   STAGE_TEMPLATES,
   TEMPLATE_GROUPS,
@@ -15,6 +15,8 @@ export const toRows = (stages: string[]): StageRow[] =>
   stages.map((name) => ({ key: `stage-${++rowKey}`, name }));
 
 const CUSTOM = "custom";
+/** How many empty stages "Custom" starts with. */
+const CUSTOM_START = 3;
 
 /**
  * Stages for a project: pick a template in one go, or open the editor to
@@ -33,6 +35,14 @@ export function StagePicker({
   const [editing, setEditing] = useState(false);
   // Pages stay alive in the background after you leave them: close the editor on the way out.
   useLayoutEffect(() => () => setEditing(false), []);
+  const firstInput = useRef<HTMLInputElement>(null);
+  // After choosing "Custom", put the cursor in the first stage.
+  const wantFocus = useRef(false);
+  useEffect(() => {
+    if (!wantFocus.current) return;
+    wantFocus.current = false;
+    firstInput.current?.focus();
+  }, [editing, rows]);
   const names = rows.map((r) => r.name.trim()).filter(Boolean);
   const template = matchTemplate(names);
 
@@ -57,6 +67,13 @@ export function StagePicker({
           className="input"
           value={template?.id ?? CUSTOM}
           onChange={(e) => {
+            if (e.target.value === CUSTOM) {
+              // Start from empty stages and open the editor to type them in.
+              onChange(toRows(Array.from({ length: CUSTOM_START }, () => "")));
+              setEditing(true);
+              wantFocus.current = true;
+              return;
+            }
             const picked = templateById(e.target.value);
             if (picked) onChange(toRows(picked.stages));
           }}
@@ -70,7 +87,9 @@ export function StagePicker({
               ))}
             </optgroup>
           ))}
-          {!template && <option value={CUSTOM}>Your own stages</option>}
+          <optgroup label="Your own">
+            <option value={CUSTOM}>Custom – type your own stages</option>
+          </optgroup>
         </select>
       </div>
 
@@ -106,7 +125,9 @@ export function StagePicker({
                   Stage {i + 1}
                 </label>
                 <input
+                  ref={i === 0 ? firstInput : undefined}
                   id={row.key}
+                  placeholder={`Stage ${i + 1}`}
                   className="input min-w-0 flex-1"
                   value={row.name}
                   onChange={(e) => update(row.key, e.target.value)}
