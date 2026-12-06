@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useClients, useData, useProfile, useProjects } from "@/lib/data/provider";
 import {
-  DEFAULT_STAGES,
   type FeeType,
   type PaymentStatus,
   type Project,
@@ -18,8 +17,10 @@ import {
   moneyInputValue,
   parseMoney,
 } from "@/lib/rules/money";
-import { findClientByName, normalizeUrl, parseStages } from "@/lib/rules/projects";
+import { findClientByName, normalizeUrl } from "@/lib/rules/projects";
+import { DEFAULT_TEMPLATE_ID, matchTemplate, templateById } from "@/lib/rules/stage-templates";
 import { ConfirmDeleteButton, Field } from "./fields";
+import { StagePicker, toRows, type StageRow } from "./stage-picker";
 
 type LinkDraft = { key: string; label: string; url: string };
 
@@ -27,7 +28,7 @@ type Draft = {
   title: string;
   clientName: string;
   role: string;
-  stagesText: string;
+  stages: StageRow[];
   summary: string;
   nextStep: string;
   fee: string;
@@ -40,18 +41,33 @@ type Draft = {
   notes: string;
 };
 
-type Errors = Partial<Record<"title" | "fee" | "paymentTerms" | "links" | "save", string>>;
+type Errors = Partial<Record<"title" | "stages" | "fee" | "paymentTerms" | "links" | "save", string>>;
+
+const LAST_TEMPLATE_KEY = "sidequest:last-template";
+
+/** New projects start with the template used last on this device, else the profile's field. */
+function startingStages(profileField: string | null) {
+  const saved = typeof window !== "undefined" ? window.localStorage.getItem(LAST_TEMPLATE_KEY) : null;
+  return (
+    templateById(saved) ?? templateById(profileField) ?? templateById(DEFAULT_TEMPLATE_ID)!
+  ).stages;
+}
 
 let linkKey = 0;
 const newLinkKey = () => `link-${++linkKey}`;
 
-function draftFrom(project: Project | null, clientName: string, currency: string): Draft {
+function draftFrom(
+  project: Project | null,
+  clientName: string,
+  currency: string,
+  newStages: string[],
+): Draft {
   const cur = project?.fee_currency ?? currency;
   return {
     title: project?.title ?? "",
     clientName,
     role: project?.role ?? "",
-    stagesText: (project?.stages ?? DEFAULT_STAGES).join("\n"),
+    stages: toRows(project?.stages ?? newStages),
     summary: project?.summary ?? "",
     nextStep: project?.next_step ?? "",
     fee: moneyInputValue(project?.fee_amount ?? null, cur),
@@ -87,8 +103,9 @@ export function ProjectForm({ project }: { project: Project | null }) {
   const currentClientName =
     (project?.client_id && clients?.find((c) => c.id === project.client_id)?.name) || "";
 
+  const profileField = profile?.field ?? null;
   const [draft, setDraft] = useState<Draft>(() =>
-    draftFrom(project, currentClientName, defaultCurrency),
+    draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField)),
   );
   const [touched, setTouched] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -100,8 +117,8 @@ export function ProjectForm({ project }: { project: Project | null }) {
   useEffect(() => {
     if (touched) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the untouched form with loaded data
-    setDraft(draftFrom(project, currentClientName, defaultCurrency));
-  }, [project, currentClientName, defaultCurrency, touched]);
+    setDraft(draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField)));
+  }, [project, currentClientName, defaultCurrency, profileField, touched]);
 
   useEffect(() => {
     if (!confirmDelete) return;
@@ -139,6 +156,8 @@ export function ProjectForm({ project }: { project: Project | null }) {
   function validate() {
     const next: Errors = {};
     if (!draft.title.trim()) next.title = "Give the project a name.";
+    const stages = draft.stages.map((r) => r.name.trim()).filter(Boolean);
+    if (stages.length === 0) next.stages = "Keep at least one stage.";
     const fee = parseMoney(draft.fee, draft.currency);
     if (fee === "invalid") next.fee = "Type the fee as a number, like 1500 or 1500.50.";
     const terms = Number(draft.paymentTerms.trim() || "30");
@@ -155,12 +174,12 @@ export function ProjectForm({ project }: { project: Project | null }) {
       }
       links.push({ label: l.label.trim() || new URL(url).hostname || url, url });
     }
-    return { errors: next, fee: fee === "invalid" ? null : fee, terms, links };
+    return { errors: next, fee: fee === "invalid" ? null : fee, terms, links, stages };
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { errors: found, fee, terms, links } = validate();
+    const { errors: found, fee, terms, links, stages } = validate();
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -172,7 +191,6 @@ export function ProjectForm({ project }: { project: Project | null }) {
         const existing = findClientByName(clients ?? [], clientName);
         clientId = existing ? existing.id : (await actions.createClient({ name: clientName })).id;
       }
-      const stages = parseStages(draft.stagesText, DEFAULT_STAGES);
       const fields = {
         title: draft.title,
         client_id: clientId,
@@ -193,8 +211,10 @@ export function ProjectForm({ project }: { project: Project | null }) {
       else await actions.createProject(fields);
 
       // This page is kept in the background after leaving it, so start fresh next time.
+      const template = matchTemplate(stages);
+      if (template) window.localStorage.setItem(LAST_TEMPLATE_KEY, template.id);
       setTouched(false);
-      setDraft(draftFrom(null, "", defaultCurrency));
+      setDraft(draftFrom(null, "", defaultCurrency, startingStages(profileField)));
       router.push("/board");
     } catch (e) {
       // Keep everything typed; just say what went wrong.
@@ -252,23 +272,13 @@ export function ProjectForm({ project }: { project: Project | null }) {
           )}
         </Field>
 
-        <Field label="Your role" hint="For example Producer, Photographer, Musical director.">
+        <Field label="Your role" hint="For example FOH engineer, Session bassist, Musical director.">
           {(p) => (
             <input {...p} className="input" value={draft.role} onChange={(e) => set("role", e.target.value)} />
           )}
         </Field>
 
-        <Field label="Stages" hint="One per line, in order.">
-          {(p) => (
-            <textarea
-              {...p}
-              className="input py-2"
-              rows={6}
-              value={draft.stagesText}
-              onChange={(e) => set("stagesText", e.target.value)}
-            />
-          )}
-        </Field>
+        <StagePicker rows={draft.stages} onChange={(rows) => set("stages", rows)} error={errors.stages} />
 
         <Field label="One-line summary">
           {(p) => (

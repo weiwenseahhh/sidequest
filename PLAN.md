@@ -56,6 +56,11 @@ The brief's 11 steps, each finished and checked before the next.
 10. Invite testers, "Send feedback" button.
 11. Stripe and the free-tier limit.
 
+## Decisions made since this plan
+
+- **6 Dec 2026 – Audience narrowed.** For now Sidequest is for people working in live performance and music studios (stage crew, sound and lighting engineers, performing and session musicians, musical directors, producers, mix and mastering engineers, composers). The brief's other fields (design, photo, video, writing) are set aside.
+- **Stage templates moved forward from step 6.** The project form picks stages from a built-in template (General; Live: performing musician, musical director, live sound engineer, lighting designer/operator, stage crew & production, stage manager; Studio: producer, session musician, recording engineer, mix engineer, mastering engineer, composer/arranger), remembers the last one used on the device, and has an optional editor to rename, reorder, add and remove stages. Saving your own templates stays in step 6. The templates are in `src/lib/rules/stage-templates.ts`.
+
 ## What I need from you
 
 - Node.js on this Mac. It isn't installed, so nothing can be built or run yet. See the options in chat.
