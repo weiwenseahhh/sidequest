@@ -202,7 +202,7 @@ export function ClientForm({ client }: { client: Client | null }) {
           <span className="sm:ml-auto">
             <ConfirmDeleteButton
               label="Delete client"
-              confirmLabel="Tap again – projects stay, without a client"
+              confirmLabel="Tap again to delete"
               armed={confirmDelete}
               onArm={() => setConfirmDelete(true)}
               onConfirm={remove}
@@ -210,6 +210,11 @@ export function ClientForm({ client }: { client: Client | null }) {
           </span>
         )}
       </div>
+      {client && confirmDelete && (
+        <p role="status" className="-mt-3 text-sm text-muted sm:text-right">
+          Their projects stay, just without a client.
+        </p>
+      )}
     </form>
   );
 }

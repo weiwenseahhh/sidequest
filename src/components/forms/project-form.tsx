@@ -496,7 +496,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
             <span className="sm:ml-auto">
               <ConfirmDeleteButton
                 label="Delete project"
-                confirmLabel="Tap again to delete it and its dates"
+                confirmLabel="Tap again to delete"
                 armed={confirmDelete}
                 onArm={() => setConfirmDelete(true)}
                 onConfirm={remove}
@@ -505,6 +505,11 @@ export function ProjectForm({ project }: { project: Project | null }) {
           </>
         )}
       </div>
+      {project && confirmDelete && (
+        <p role="status" className="-mt-3 text-sm text-muted sm:text-right">
+          This also deletes the project&apos;s dates.
+        </p>
+      )}
     </form>
   );
 }
