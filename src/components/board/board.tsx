@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -90,9 +91,9 @@ export function Board() {
     [projects, clientsById],
   );
 
-  if (!board || !projects || !clients || firstRun) return <p className="text-muted">Loading your projects…</p>;
+  if (!board || !projects || !clients || firstRun) return <Loading what="your projects" />;
   if (projects.length === 0 && !status?.loaded) {
-    return <p className="text-muted">Loading your projects…</p>;
+    return <Loading what="your projects" />;
   }
 
   const currency = profile?.currency ?? "USD";
@@ -129,7 +130,7 @@ export function Board() {
       )}
 
       {projects.length === 0 ? null : active.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {active.map((p) => (
             <li key={p.id} className="flex">
               <div className="flex w-full flex-col [&>article]:flex-1">
@@ -154,11 +155,11 @@ export function Board() {
 
       {finished.length > 0 && (
         <details className="group rounded-xl border border-line bg-surface">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 font-medium">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 font-medium">
             <span>
               Finished ({finished.length})
               {toInvoice > 0 && (
-                <span className="ml-2 rounded-md border border-accent-text px-2 py-0.5 text-sm text-accent-text">
+                <span className="ml-2 inline-block rounded-md border border-accent-text px-2 py-0.5 text-sm whitespace-nowrap text-accent-text">
                   {toInvoice} to invoice
                 </span>
               )}
@@ -167,7 +168,7 @@ export function Board() {
               {completed === 1 ? "1 quest" : `${completed} quests`} completed this year
             </span>
           </summary>
-          <ul className="grid gap-3 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
             {finished.map((p) => (
               <li key={p.id} className="flex">
                 <div className="flex w-full flex-col opacity-80 [&>article]:flex-1">

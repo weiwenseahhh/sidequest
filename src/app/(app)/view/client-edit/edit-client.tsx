@@ -1,17 +1,18 @@
 "use client";
 
+import { Loading } from "@/components/loading";
+import { useRouteId } from "@/lib/hooks/use-route-id";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ClientForm } from "@/components/forms/client-form";
 import { useClient, useSyncStatus } from "@/lib/data/provider";
 
 export function EditClient() {
-  const { id } = useParams<{ id: string }>();
+  const id = useRouteId();
   const client = useClient(id);
   const status = useSyncStatus();
 
   if (client === undefined || (client === null && !status?.loaded)) {
-    return <p className="text-muted">Loading client…</p>;
+    return <Loading what="the client" />;
   }
   if (client === null || client.deleted_at) {
     return (
@@ -24,7 +25,7 @@ export function EditClient() {
   }
   return (
     <div className="space-y-6">
-      <Link href="/clients" className="text-sm">
+      <Link href="/clients" className="tap text-sm">
         ← Clients
       </Link>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Edit client</h1>

@@ -2,7 +2,9 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 6 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, and Settings (your work, currency, your own stage templates, export, delete account).
+**Status: build step 7 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, Settings (your work, currency, your own stage templates, export, delete account), working offline, a "Who owes you" list, and phone polish.
+
+**Step 7 needs no database changes and no new settings.** Offline use starts working after the app has been opened once with a connection on that device.
 
 ---
 
@@ -15,6 +17,8 @@ A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs
 | `src/app/(app)/board`, `projects`, `clients`, `timeline`, `search`, `dates` | The signed-in screens: the Board, projects, clients, dates, the Timeline and search. |
 | `src/app/(app)/welcome`, `settings` | The three-step setup for new accounts, and Settings. |
 | `src/lib/data` | Saves every change on the device first (IndexedDB), then syncs it with Supabase. |
+| `public/sw.js` | The service worker: keeps the app's pages and files on the device so Sidequest opens with no signal. Your data isn't in it (that's in IndexedDB). |
+| `src/app/(app)/view` | The pages for one project, date or client. Addresses stay `/projects/<id>` and so on; `next.config.ts` points them here so one saved copy works for every id, even offline. |
 | `src/lib/rules` | The app's rules (stages, Board order, money, client colours), each with tests. |
 | `src/proxy.ts` | Runs before every page. Sends signed-out visitors to sign-in and signed-in visitors to the Board. (Next.js 16 renamed "middleware" to "proxy" – same thing.) |
 | `src/app/globals.css` | Colours (light and dark), the warm-yellow accent, red for overdue, the 8 client colours. |
@@ -166,3 +170,9 @@ On a Mac, [Postgres.app](https://postgresapp.com) is the easiest way to get a lo
 - All tables are in the `supabase_realtime` publication.
 - A trigger creates a `profiles` row when someone signs up, saving their device's time zone if the email-link sign-up provided one (otherwise UTC, editable later).
 - No sample data, anywhere.
+
+### Offline in short
+
+- `public/sw.js` fetches pages fresh when online (giving up after 4 seconds) and saves them; offline it serves the saved copy, and pages for any project/date/client share one saved copy. Pages never opened show a short "You're offline" note. Sign-in pages are never saved, and signing out or deleting the account clears saved pages.
+- The service worker only runs in production builds (`npm run build && npm start`), not in `npm run dev`.
+- Bump `VERSION` in `public/sw.js` to throw away everything saved by an older version.

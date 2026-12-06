@@ -153,7 +153,7 @@ export function ClientForm({ client }: { client: Client | null }) {
         </p>
       </fieldset>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="Contact name">
           {(p) => (
             <input {...p} className="input" value={draft.contactName} onChange={(e) => set("contactName", e.target.value)} />

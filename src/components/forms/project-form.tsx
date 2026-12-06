@@ -26,6 +26,7 @@ import {
   type StageTemplate,
 } from "@/lib/rules/stage-templates";
 import { ConfirmDeleteButton, Field } from "./fields";
+import { celebrate } from "@/components/celebration";
 import { StagePicker, toRows, type StageRow } from "./stage-picker";
 
 type LinkDraft = { key: string; label: string; url: string };
@@ -249,7 +250,9 @@ export function ProjectForm({ project }: { project: Project | null }) {
 
   async function toggleFinished() {
     if (!project) return;
-    await actions.setProjectStatus(project.id, project.status === "done" ? "active" : "done");
+    const finishing = project.status !== "done";
+    await actions.setProjectStatus(project.id, finishing ? "done" : "active");
+    if (finishing) celebrate(project.title);
     router.push(`/projects/${project.id}`);
   }
 
@@ -318,7 +321,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
 
       <fieldset className="space-y-5 rounded-xl border border-line bg-surface p-4">
         <legend className="px-1 font-heading text-lg font-semibold">Fee</legend>
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <Field
             label="Fee"
             error={errors.fee}
@@ -364,7 +367,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
           </Field>
         </div>
         {showInvoice ? (
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <Field label="Payment">
               {(p) => (
                 <select
@@ -415,7 +418,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
         <legend className="font-heading text-lg font-semibold">Links</legend>
         <p className="text-sm text-muted">The brief, the file folder, drafts – anything you open often.</p>
         {draft.links.map((link, i) => (
-          <div key={link.key} className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-[1fr_2fr_auto]">
+          <div key={link.key} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
             <label className="sr-only" htmlFor={`${link.key}-label`}>
               Link {i + 1} label
             </label>

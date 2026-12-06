@@ -1,7 +1,9 @@
 "use client";
 
+import { Loading } from "@/components/loading";
+import { useRouteId } from "@/lib/hooks/use-route-id";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ItemForm, type ItemFormDefaults } from "@/components/forms/item-form";
 import { useItem, useProject, useSyncStatus } from "@/lib/data/provider";
 import { isValidDate } from "@/lib/rules/dates";
@@ -10,7 +12,7 @@ const NO_DEFAULTS: ItemFormDefaults = { projectId: null, kind: null, date: null 
 
 /** /dates/<id>/edit, with ?occurrence=YYYY-MM-DD for one date of a repeating item. */
 export function EditDate() {
-  const { id } = useParams<{ id: string }>();
+  const id = useRouteId();
   const params = useSearchParams();
   const occurrence = params.get("occurrence");
   const item = useItem(id);
@@ -18,7 +20,7 @@ export function EditDate() {
   const status = useSyncStatus();
 
   if (item === undefined || (item === null && !status?.loaded)) {
-    return <p className="text-muted">Loading…</p>;
+    return <Loading what="the date" />;
   }
   if (item === null || item.deleted_at) {
     return (
@@ -33,7 +35,7 @@ export function EditDate() {
   const back = project && !project.deleted_at ? `/projects/${project.id}` : "/board";
   return (
     <div className="space-y-6">
-      <Link href={back} className="text-sm">
+      <Link href={back} className="tap text-sm">
         ← {project && !project.deleted_at ? project.title : "Board"}
       </Link>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">

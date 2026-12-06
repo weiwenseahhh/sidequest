@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -66,7 +67,7 @@ export function SearchView() {
       {!query.trim() ? (
         <p className="text-muted">Type part of a project, client, date, note or bring list.</p>
       ) : !results ? (
-        <p className="text-muted">Loading…</p>
+        <Loading what="your projects and dates" />
       ) : count === 0 ? (
         <p className="text-muted">Nothing found for &ldquo;{query.trim()}&rdquo;.</p>
       ) : (

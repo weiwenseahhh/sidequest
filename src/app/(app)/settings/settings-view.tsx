@@ -1,6 +1,8 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { clearSavedPages } from "@/components/service-worker";
 import { SignOutButton } from "@/components/sign-out-button";
 import { StageEditor, toRows, type StageRow } from "@/components/forms/stage-picker";
 import { deleteAllLocalData } from "@/lib/data/db";
@@ -30,7 +32,7 @@ export function SettingsView() {
           <WorkSettings profile={profile} />
         </>
       ) : (
-        <p className="text-muted">Loading your settings…</p>
+        <Loading what="your settings" />
       )}
       <Templates />
       <Export />
@@ -226,7 +228,7 @@ function Templates() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        className="btn-secondary min-h-9 px-3 text-sm"
+                        className="btn-secondary min-h-11 px-3 text-sm"
                         aria-label={`Edit ${t.name}`}
                         onClick={() => setEditing({ id: t.id, name: t.name, rows: toRows(t.stages) })}
                       >
@@ -235,7 +237,7 @@ function Templates() {
                       <button
                         type="button"
                         aria-label={armed === t.id ? `Really delete ${t.name}` : `Delete ${t.name}`}
-                        className={`min-h-9 rounded-lg border px-3 text-sm font-medium ${
+                        className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${
                           armed === t.id
                             ? "border-overdue bg-overdue text-overdue-ink"
                             : "border-line text-overdue hover:bg-surface-2"
@@ -274,7 +276,7 @@ function Templates() {
                   </div>
                   <button
                     type="button"
-                    className="btn-secondary min-h-9 px-3 text-sm"
+                    className="btn-secondary min-h-11 px-3 text-sm"
                     aria-label={`Copy ${t.name} and change it`}
                     onClick={() => startNew(t)}
                   >
@@ -472,7 +474,7 @@ function Account() {
       );
       return;
     }
-    await deleteAllLocalData().catch(() => undefined);
+    await Promise.all([deleteAllLocalData(), clearSavedPages()]).catch(() => undefined);
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     // A full page load, so nothing from the deleted account stays in memory.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

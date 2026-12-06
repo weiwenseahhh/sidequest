@@ -92,7 +92,7 @@ export function StageStepper({
                   aria-pressed={selected === i}
                   aria-label={`${name}${current ? " (now)" : ""}${hasNote ? ", has a note" : ""}: show note`}
                   onClick={() => setPicked(i)}
-                  className={`-mx-1 min-h-9 rounded-md px-1 text-left hover:bg-surface-2 ${
+                  className={`-mx-1 min-h-11 rounded-md px-1 text-left hover:bg-surface-2 ${
                     selected === i ? "bg-surface-2 underline decoration-2 underline-offset-4" : ""
                   }`}
                 >

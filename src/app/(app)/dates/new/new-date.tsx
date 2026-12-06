@@ -30,7 +30,7 @@ export function NewDate() {
 
   return (
     <div className="space-y-6">
-      <Link href={back} className="text-sm">
+      <Link href={back} className="tap text-sm">
         ← {project && !project.deleted_at ? project.title : "Board"}
       </Link>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">

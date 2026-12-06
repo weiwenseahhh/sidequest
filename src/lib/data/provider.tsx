@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   createContext,
@@ -10,9 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { Celebration } from "@/components/celebration";
 import { createClient } from "@/lib/supabase/client";
 import { DataActions } from "./actions";
 import { SidequestDB, localDbName } from "./db";
+import { SaveErrorNotice, reportingFailures } from "./save-errors";
 import { supabaseBackend } from "./supabase-backend";
 import { SyncEngine, type SyncStatus } from "./sync";
 import { SYNCED_TABLES } from "./types";
@@ -53,7 +56,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       const sync = new SyncEngine(db, supabaseBackend(supabase), loadedBefore);
-      const actions = new DataActions(db, sync, userId);
+      const actions = reportingFailures(new DataActions(db, sync, userId));
       setValue({ userId, db, sync, actions });
 
       // When to sync: now, when the connection returns, when the app comes
@@ -98,9 +101,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   if (!value) {
-    return <p className="text-muted">Opening your board…</p>;
+    return <Loading what="your board" />;
   }
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+  return (
+    <DataContext.Provider value={value}>
+      {children}
+      <SaveErrorNotice />
+      <Celebration />
+    </DataContext.Provider>
+  );
 }
 
 export function useData() {

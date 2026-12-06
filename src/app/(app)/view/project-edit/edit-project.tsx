@@ -1,17 +1,18 @@
 "use client";
 
+import { Loading } from "@/components/loading";
+import { useRouteId } from "@/lib/hooks/use-route-id";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ProjectForm } from "@/components/forms/project-form";
 import { useProject, useSyncStatus } from "@/lib/data/provider";
 
 export function EditProject() {
-  const { id } = useParams<{ id: string }>();
+  const id = useRouteId();
   const project = useProject(id);
   const status = useSyncStatus();
 
   if (project === undefined || (project === null && !status?.loaded)) {
-    return <p className="text-muted">Loading project…</p>;
+    return <Loading what="the project" />;
   }
   if (project === null || project.deleted_at) {
     return (
@@ -24,7 +25,7 @@ export function EditProject() {
   }
   return (
     <div className="space-y-6">
-      <Link href={`/projects/${project.id}`} className="text-sm">
+      <Link href={`/projects/${project.id}`} className="tap text-sm">
         ← {project.title}
       </Link>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Edit project</h1>

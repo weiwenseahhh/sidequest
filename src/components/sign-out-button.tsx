@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { deleteAllLocalData } from "@/lib/data/db";
+import { clearSavedPages } from "./service-worker";
 
 /** Signs out and removes this account's data from this device first. */
 export function SignOutButton({ className }: { className?: string }) {
@@ -11,7 +12,7 @@ export function SignOutButton({ className }: { className?: string }) {
     event.preventDefault();
     const form = event.currentTarget;
     setBusy(true);
-    await deleteAllLocalData().catch(() => undefined);
+    await Promise.all([deleteAllLocalData(), clearSavedPages()]).catch(() => undefined);
     form.submit();
   }
 

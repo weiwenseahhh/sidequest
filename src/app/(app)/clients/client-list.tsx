@@ -1,16 +1,24 @@
 "use client";
 
+import { Loading } from "@/components/loading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { rememberBoardClient } from "@/lib/board-filter";
-import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
+import { useClients, useData, useProfile, useSyncStatus } from "@/lib/data/provider";
 import type { Client, Project } from "@/lib/data/types";
 import { useProjectSummaries } from "@/lib/hooks/use-summaries";
 import { clientColor } from "@/lib/palette";
 import { countdown, formatShortDay, type ISODate } from "@/lib/rules/dates";
 import type { ProjectSummary } from "@/lib/rules/items";
-import { formatTotals, moneySummary, paymentLateDays, type MoneySummary } from "@/lib/rules/money";
+import {
+  feeText,
+  formatTotals,
+  moneyLists,
+  moneySummary,
+  paymentLateDays,
+  type MoneySummary,
+} from "@/lib/rules/money";
 
 /** The Clients screen: what's owed at the top, then one card per client. */
 export function ClientList() {
@@ -46,7 +54,7 @@ export function ClientList() {
     return (
       <div className="space-y-5">
         {header}
-        <p className="text-muted">Loading your clients…</p>
+        <Loading what="your clients" />
       </div>
     );
   }
@@ -58,13 +66,14 @@ export function ClientList() {
     <div className="space-y-6">
       {header}
       <MoneyTotals summary={total} projects={groups.live} today={board.today} />
+      <WhoOwesYou projects={groups.live} clients={clients} currency={currency} today={board.today} />
 
       {clients.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-muted">
           No clients yet. Add one here, or just type a client&apos;s name when you create a project.
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {clients.map((c) => (
             <li key={c.id} className="flex">
               <ClientCard
@@ -112,7 +121,7 @@ function MoneyTotals({
   const late = projects.filter((p) => paymentLateDays(p, today)).length;
 
   return (
-    <section aria-label="Unpaid" className="grid gap-3 sm:grid-cols-2">
+    <section aria-label="Unpaid" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="rounded-xl border border-line bg-surface p-4">
         <h2 className="text-sm text-muted">Owed to you</h2>
         <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">{formatTotals(summary.owed)}</p>
@@ -139,6 +148,119 @@ function MoneyTotals({
             ` · ${summary.uncounted} hourly or day-rate ${summary.uncounted === 1 ? "job" : "jobs"} with no amount, not counted`}
         </p>
       </div>
+    </section>
+  );
+}
+
+/** The Money section: each unpaid invoice and each finished job still to invoice. */
+function WhoOwesYou({
+  projects,
+  clients,
+  currency,
+  today,
+}: {
+  projects: Project[];
+  clients: Client[];
+  currency: string;
+  today: ISODate;
+}) {
+  const { actions } = useData();
+  const [paid, setPaid] = useState<Project | null>(null);
+  const { unpaid, toInvoice } = moneyLists(projects, today);
+  const clientName = new Map(clients.map((c) => [c.id, c.name]));
+  if (unpaid.length === 0 && toInvoice.length === 0 && !paid) return null;
+
+  const who = (p: Project) => (p.client_id ? clientName.get(p.client_id) : null) ?? "No client";
+
+  return (
+    <section aria-labelledby="money-list-heading" className="space-y-4">
+      <h2 id="money-list-heading" className="font-heading text-lg font-semibold">
+        Who owes you
+      </h2>
+
+      {paid && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+          <span>
+            Marked <strong>{paid.title}</strong> as paid.
+          </span>
+          <button
+            type="button"
+            className="min-h-11 font-medium text-accent-text underline"
+            onClick={() => {
+              void actions.updateProject(paid.id, { payment_status: "invoiced" });
+              setPaid(null);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
+
+      {unpaid.length > 0 && (
+        <div className="space-y-1.5">
+          <h3 className="text-sm font-semibold text-muted">Unpaid invoices</h3>
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            {unpaid.map(({ project: p, due, lateDays }) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <Link href={`/projects/${p.id}`} className="font-medium text-text">
+                    {p.title}
+                  </Link>
+                  <p className="text-sm text-muted">
+                    {who(p)}
+                    {lateDays ? (
+                      <span className="font-semibold text-overdue"> · Payment {lateDays}d late</span>
+                    ) : due ? (
+                      ` · due ${formatShortDay(due, today)}`
+                    ) : (
+                      " · invoiced"
+                    )}
+                  </p>
+                </div>
+                <span className={`mr-auto font-medium tabular-nums sm:mr-0 ${lateDays ? "text-overdue" : ""}`}>
+                  {feeText(p, currency) ?? "No amount"}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary min-h-11 px-3 text-sm"
+                  aria-label={`Mark ${p.title} as paid`}
+                  onClick={() => {
+                    void actions.updateProject(p.id, { payment_status: "paid" });
+                    setPaid(p);
+                  }}
+                >
+                  Mark as paid
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {toInvoice.length > 0 && (
+        <div className="space-y-1.5">
+          <h3 className="text-sm font-semibold text-muted">Finished, still to invoice</h3>
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            {toInvoice.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <Link href={`/projects/${p.id}`} className="font-medium text-text">
+                    {p.title}
+                  </Link>
+                  <p className="text-sm text-muted">
+                    {who(p)}
+                    {p.finished_at && ` · finished ${formatShortDay(p.finished_at.slice(0, 10), today)}`}
+                  </p>
+                </div>
+                <span className="mr-auto font-medium tabular-nums sm:mr-0">{feeText(p, currency)}</span>
+                <Link href={`/projects/${p.id}`} className="btn-secondary min-h-11 px-3 text-sm no-underline">
+                  Record invoice
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -209,6 +331,9 @@ function ClientCard({
         </dl>
       )}
 
+      {active.length === 0 && (
+        <p className="border-y border-line py-3 text-sm text-muted">No active projects right now.</p>
+      )}
       {active.length > 0 && (
         <ul className="divide-y divide-line border-y border-line text-sm">
           {active.map((p) => {
@@ -216,8 +341,11 @@ function ClientCard({
             const next = s?.next;
             const late = paymentLateDays(p, today);
             return (
-              <li key={p.id} className="flex items-baseline justify-between gap-3 py-2">
-                <Link href={`/projects/${p.id}`} className="min-w-0 truncate font-medium text-text">
+              <li key={p.id} className="relative flex items-baseline justify-between gap-3 py-3">
+                <Link
+                  href={`/projects/${p.id}`}
+                  className="min-w-0 truncate font-medium text-text after:absolute after:inset-0 after:content-['']"
+                >
                   {p.title}
                 </Link>
                 <span
