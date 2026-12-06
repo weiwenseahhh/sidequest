@@ -40,6 +40,8 @@ export type Project = BaseRow & {
   client_id: string | null;
   role: string | null;
   stages: string[];
+  /** A note per stage, in the same order as stages ("" = none). May be shorter than stages. */
+  stage_notes: string[];
   stage: number;
   status: ProjectStatus;
   summary: string | null;

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { ClientChip, RoleChip } from "@/components/client-chip";
 import { OccurrenceRow, occurrenceHref } from "@/components/occurrence-row";
 import { MoneyPanel } from "@/components/money-panel";
+import { NoteEditor } from "@/components/note-editor";
 import { StageStepper } from "@/components/stage-stepper";
 import { useClient, useData, useProject, useSyncStatus } from "@/lib/data/provider";
 import type { Project } from "@/lib/data/types";
@@ -118,9 +119,11 @@ export function ProjectDetail() {
       {invoiceDue && <MoneyPanel project={project} prominent />}
 
       <StageStepper
+        key={project.id}
         project={project}
         color={color}
         onMove={(stage) => void actions.setProjectStage(project.id, stage)}
+        onSaveNote={(stage, note) => actions.setStageNote(project.id, stage, note)}
       />
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -132,11 +135,16 @@ export function ProjectDetail() {
           <WaitingOn questions={summary?.questions ?? []} today={today} projectId={project.id} />
           {!invoiceDue && <MoneyPanel project={project} />}
           <Links project={project} />
-          {project.notes && (
-            <Panel title="Notes">
-              <p className="whitespace-pre-line">{project.notes}</p>
-            </Panel>
-          )}
+          <Panel title="Notes">
+            <NoteEditor
+              key={project.id}
+              text={project.notes ?? ""}
+              label="Project notes"
+              addLabel="+ Add notes"
+              placeholder="Anything about the whole project"
+              onSave={(text) => actions.updateProject(project.id, { notes: text || null })}
+            />
+          </Panel>
         </aside>
       </div>
     </div>

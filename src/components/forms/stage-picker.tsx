@@ -10,11 +10,31 @@ import {
   templateById,
 } from "@/lib/rules/stage-templates";
 
-export type StageRow = { key: string; name: string };
+/** A stage being edited, with its note and whether it's the project's current
+ *  stage (both kept with it when stages move). */
+export type StageRow = { key: string; name: string; note: string; current?: boolean };
 
 let rowKey = 0;
-export const toRows = (stages: string[]): StageRow[] =>
-  stages.map((name) => ({ key: `stage-${++rowKey}`, name }));
+export const toRows = (stages: string[], notes: string[] = []): StageRow[] =>
+  stages.map((name, i) => ({ key: `stage-${++rowKey}`, name, note: notes[i] ?? "" }));
+
+/** Switch to another set of stages, keeping notes on stages with the same name. */
+export function switchStages(rows: StageRow[], stages: string[]): StageRow[] | null {
+  const notes = new Map(rows.filter((r) => r.note).map((r) => [r.name.trim().toLowerCase(), r.note]));
+  const next = toRows(stages, stages.map((s) => notes.get(s.trim().toLowerCase()) ?? ""));
+  const lost = notes.size - next.filter((r) => r.note).length;
+  if (
+    lost > 0 &&
+    !window.confirm(
+      lost === 1
+        ? "One stage note is on a stage that isn't in this list, so it will be deleted. Carry on?"
+        : `${lost} stage notes are on stages that aren't in this list, so they will be deleted. Carry on?`,
+    )
+  ) {
+    return null;
+  }
+  return next;
+}
 
 const CUSTOM = "custom";
 /** How many empty stages "Custom" starts with. */
@@ -64,13 +84,16 @@ export function StagePicker({
           onChange={(e) => {
             if (e.target.value === CUSTOM) {
               // Start from empty stages and open the editor to type them in.
-              onChange(toRows(Array.from({ length: CUSTOM_START }, () => "")));
+              const empty = switchStages(rows, Array.from({ length: CUSTOM_START }, () => ""));
+              if (!empty) return;
+              onChange(empty);
               setEditing(true);
               wantFocus.current = true;
               return;
             }
             const picked = templateById(e.target.value, own);
-            if (picked) onChange(toRows(picked.stages));
+            const next = picked && switchStages(rows, picked.stages);
+            if (next) onChange(next);
           }}
         >
           {TEMPLATE_GROUPS.map((group) => (
@@ -151,36 +174,46 @@ export function StageEditor({
     <div className="space-y-2">
       <ol className="space-y-2">
         {rows.map((row, i) => (
-          <li key={row.key} className="flex items-center gap-1.5">
-            <span className="w-6 shrink-0 text-right text-sm text-muted">{i + 1}</span>
-            <label htmlFor={row.key} className="sr-only">
-              Stage {i + 1}
-            </label>
-            <input
-              ref={i === 0 ? firstInput : undefined}
-              id={row.key}
-              placeholder={`Stage ${i + 1}`}
-              className="input min-w-0 flex-1"
-              value={row.name}
-              onChange={(e) => update(row.key, e.target.value)}
-            />
-            <IconButton label={`Move stage ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-              ↑
-            </IconButton>
-            <IconButton
-              label={`Move stage ${i + 1} down`}
-              disabled={i === rows.length - 1}
-              onClick={() => move(i, 1)}
-            >
-              ↓
-            </IconButton>
-            <IconButton
-              label={`Remove stage ${i + 1}`}
-              disabled={rows.length === 1}
-              onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
-            >
-              ✕
-            </IconButton>
+          <li key={row.key} className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className="w-6 shrink-0 text-right text-sm text-muted">{i + 1}</span>
+              <label htmlFor={row.key} className="sr-only">
+                Stage {i + 1}
+              </label>
+              <input
+                ref={i === 0 ? firstInput : undefined}
+                id={row.key}
+                placeholder={`Stage ${i + 1}`}
+                className="input min-w-0 flex-1"
+                value={row.name}
+                onChange={(e) => update(row.key, e.target.value)}
+              />
+              <IconButton label={`Move stage ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                ↑
+              </IconButton>
+              <IconButton
+                label={`Move stage ${i + 1} down`}
+                disabled={i === rows.length - 1}
+                onClick={() => move(i, 1)}
+              >
+                ↓
+              </IconButton>
+              <IconButton
+                label={`Remove stage ${i + 1}`}
+                disabled={rows.length === 1}
+                onClick={() => {
+                  if (row.note && !window.confirm(`Stage ${i + 1} has a note. Remove the stage and its note?`)) return;
+                  onChange(rows.filter((r) => r.key !== row.key));
+                }}
+              >
+                ✕
+              </IconButton>
+            </div>
+            {row.note && (
+              <p className="ml-7.5 truncate text-sm text-muted" title={row.note}>
+                <span className="font-medium">Note:</span> {row.note}
+              </p>
+            )}
           </li>
         ))}
       </ol>

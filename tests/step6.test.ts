@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DataActions } from "@/lib/data/actions";
 import { SidequestDB } from "@/lib/data/db";
 import { SyncEngine, type SyncBackend } from "@/lib/data/sync";
-import type { Profile, StageTemplateRow, SyncedTable } from "@/lib/data/types";
+import type { Profile, Project, StageTemplateRow, SyncedTable } from "@/lib/data/types";
+import { search } from "@/lib/rules/search";
 import { clientsCsv, datesCsv, exportJson, projectsCsv, toCsv } from "@/lib/rules/export";
 import { matchTemplate, ownTemplates, templateById } from "@/lib/rules/stage-templates";
 import { client, item, project } from "./factories";
@@ -67,6 +68,7 @@ describe("export", () => {
     title: "Album mix",
     client_id: "c1",
     stages: ["Files received", "First mix", "Delivered"],
+    stage_notes: ["", "Bounce stems too"],
     stage: 1,
     fee_amount: 150050,
     fee_currency: "SGD",
@@ -81,7 +83,7 @@ describe("export", () => {
     const lines = projectsCsv([album, deleted], [studio]).split("\r\n");
     expect(lines[0]).toMatch(/^Project,Client,Role,Status,Stage,Stages,Fee,Currency,/);
     expect(lines[1]).toBe(
-      "Album mix,Studio Nine,,Active,First mix,Files received → First mix → Delivered,1500.50,SGD,Fixed fee,Invoiced,2026-12-01,30,,,Drive: https://example.com,,2026-11-02,",
+      "Album mix,Studio Nine,,Active,First mix,Files received → First mix → Delivered,1500.50,SGD,Fixed fee,Invoiced,2026-12-01,30,,,Drive: https://example.com,,First mix: Bounce stems too,2026-11-02,",
     );
     expect(lines).toHaveLength(3); // header, one project, final line break
   });
@@ -204,5 +206,66 @@ describe("settings and templates are saved and synced", () => {
   it("refuses a template with no stages", async () => {
     const { actions } = open();
     await expect(actions.createTemplate({ name: "Empty", stages: [" ", ""] })).rejects.toThrow(/at least one stage/);
+  });
+});
+
+describe("stage notes", () => {
+  const opened: SidequestDB[] = [];
+  let n = 0;
+  afterEach(async () => {
+    for (const db of opened.splice(0)) {
+      db.close();
+      await db.delete();
+    }
+  });
+  function open() {
+    const db = new SidequestDB(`notes-${++n}`);
+    opened.push(db);
+    const sync = new SyncEngine(db, new Server());
+    return { db, actions: new DataActions(db, sync, "user-1") };
+  }
+
+  it("starts with an empty note for every stage", async () => {
+    const { actions } = open();
+    const p = await actions.createProject({ title: "Tour", stages: ["Advance", "Show", "Load-out"] });
+    expect(p.stage_notes).toEqual(["", "", ""]);
+  });
+
+  it("saves a note on one stage and clears it again", async () => {
+    const { db, actions } = open();
+    const p = await actions.createProject({ title: "Tour", stages: ["Advance", "Show"] });
+    await actions.setStageNote(p.id, 1, "  Bring spare XLRs \n");
+    expect((await db.projects.get(p.id))?.stage_notes).toEqual(["", "Bring spare XLRs"]);
+    await actions.setStageNote(p.id, 1, "");
+    expect((await db.projects.get(p.id))?.stage_notes).toEqual(["", ""]);
+    await expect(actions.setStageNote(p.id, 5, "x")).rejects.toThrow(/stage no longer exists/);
+  });
+
+  it("copes with projects saved before stage notes existed", async () => {
+    const { db, actions } = open();
+    const p = await actions.createProject({ title: "Old", stages: ["A", "B"] });
+    // A row from the server before the new column: no stage_notes at all.
+    const old: Partial<Project> = { ...(await db.projects.get(p.id))! };
+    delete old.stage_notes;
+    await db.projects.put(old as Project);
+    await actions.setStageNote(p.id, 0, "First");
+    expect((await db.projects.get(p.id))?.stage_notes).toEqual(["First", ""]);
+  });
+
+  it("keeps one note per stage when the stages change", async () => {
+    const { db, actions } = open();
+    const p = await actions.createProject({ title: "Tour", stages: ["A", "B", "C"], stage_notes: ["a", "b", "c"] });
+    await actions.updateProject(p.id, { stages: ["A", "B"], stage_notes: ["a", "b", "c"] });
+    expect((await db.projects.get(p.id))?.stage_notes).toEqual(["a", "b"]);
+  });
+
+  it("can be searched", () => {
+    const found = search("xlr", {
+      projects: [project({ title: "Tour", stages: ["Advance", "Show"], stage_notes: ["", "Bring spare XLRs"] })],
+      clients: [],
+      items: [],
+      exceptions: [],
+    }, "2026-12-06");
+    expect(found.projects.map((p) => p.title)).toEqual(["Tour"]);
   });
 });

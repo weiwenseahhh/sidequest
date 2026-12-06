@@ -31,6 +31,7 @@ function project(overrides: Partial<Project> = {}): Project {
     client_id: null,
     role: null,
     stages: ["Brief", "In progress", "Client review", "Revisions", "Delivered"],
+    stage_notes: [],
     stage: 0,
     status: "active",
     summary: null,

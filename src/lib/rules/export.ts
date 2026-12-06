@@ -90,6 +90,7 @@ export function projectsCsv(projects: Project[], clients: Client[]) {
       "Next step",
       "Links",
       "Notes",
+      "Stage notes",
       "Created",
       "Finished",
     ],
@@ -112,6 +113,10 @@ export function projectsCsv(projects: Project[], clients: Client[]) {
         p.next_step,
         p.links.map((l) => (l.label ? `${l.label}: ${l.url}` : l.url)).join("\n"),
         p.notes,
+        p.stages
+          .map((name, i) => ((p.stage_notes ?? [])[i] ? `${name}: ${p.stage_notes[i]}` : ""))
+          .filter(Boolean)
+          .join("\n"),
         p.created_at.slice(0, 10),
         p.finished_at?.slice(0, 10),
       ]),

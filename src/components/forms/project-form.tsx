@@ -75,7 +75,9 @@ function draftFrom(
     title: project?.title ?? "",
     clientName,
     role: project?.role ?? "",
-    stages: toRows(project?.stages ?? newStages),
+    stages: project
+      ? toRows(project.stages, project.stage_notes).map((r, i) => (i === project.stage ? { ...r, current: true } : r))
+      : toRows(newStages),
     summary: project?.summary ?? "",
     nextStep: project?.next_step ?? "",
     fee: moneyInputValue(project?.fee_amount ?? null, cur),
@@ -170,7 +172,11 @@ export function ProjectForm({ project }: { project: Project | null }) {
   function validate() {
     const next: Errors = {};
     if (!draft.title.trim()) next.title = "Give the project a name.";
-    const stages = draft.stages.map((r) => r.name.trim()).filter(Boolean);
+    const kept = draft.stages.filter((r) => r.name.trim());
+    const stages = kept.map((r) => r.name.trim());
+    const stageNotes = kept.map((r) => r.note.trim());
+    // The current stage stays the same stage even if stages were moved around.
+    const currentAt = kept.findIndex((r) => r.current);
     if (stages.length === 0) next.stages = "Keep at least one stage.";
     const fee = parseMoney(draft.fee, draft.currency);
     if (fee === "invalid") next.fee = "Type the fee as a number, like 1500 or 1500.50.";
@@ -188,12 +194,12 @@ export function ProjectForm({ project }: { project: Project | null }) {
       }
       links.push({ label: l.label.trim() || new URL(url).hostname || url, url });
     }
-    return { errors: next, fee: fee === "invalid" ? null : fee, terms, links, stages };
+    return { errors: next, fee: fee === "invalid" ? null : fee, terms, links, stages, stageNotes, currentAt };
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { errors: found, fee, terms, links, stages } = validate();
+    const { errors: found, fee, terms, links, stages, stageNotes, currentAt } = validate();
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -210,6 +216,8 @@ export function ProjectForm({ project }: { project: Project | null }) {
         client_id: clientId,
         role: text(draft.role),
         stages,
+        stage_notes: stageNotes,
+        ...(project && currentAt >= 0 ? { stage: currentAt } : {}),
         summary: text(draft.summary),
         next_step: text(draft.nextStep),
         fee_amount: fee,

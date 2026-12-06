@@ -46,7 +46,10 @@ Throughout, **YOUR-APP** means your Vercel address (for example `sidequest-abc.v
 
 Run each migration file only once, in name order. Future build steps will add new files here; you'll run only the new ones.
 
-**Step 6 added** `supabase/migrations/20261213000000_delete_account.sql` (lets people delete their own account from Settings). If you already ran the first file, run just this one the same way: copy, paste into a new query, **Run**, "Success. No rows returned". Until you do, "Delete my account" says it isn't set up yet and deletes nothing.
+**Step 6 added two files.** If you already ran the first one, run just these, one at a time, the same way (copy, paste into a new query, **Run**, "Success. No rows returned"):
+
+- `supabase/migrations/20261213000000_delete_account.sql` – lets people delete their own account from Settings. Until it's run, "Delete my account" says it isn't set up yet and deletes nothing.
+- `supabase/migrations/20261214000000_stage_notes.sql` – adds a note for each stage of a project. **Run this one before the new version goes live**: until it's run, the new version can't save changes to projects (they wait on the device and go through once it's run).
 
 ### 3. Get your two Supabase keys
 

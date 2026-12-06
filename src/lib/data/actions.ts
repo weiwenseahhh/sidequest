@@ -60,6 +60,11 @@ export async function exceptionId(itemId: string, occurrenceDate: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** One note per stage: pad with "" or cut to the number of stages. */
+function alignNotes(notes: string[], stages: string[]) {
+  return stages.map((_, i) => (notes[i] ?? "").trim());
+}
+
 function cleanStages(stages: string[]) {
   const clean = stages.map((s) => s.trim()).filter(Boolean);
   if (clean.length === 0) throw new Error("A template needs at least one stage.");
@@ -188,6 +193,7 @@ export class DataActions {
       payment_terms_days: input.payment_terms_days ?? 30,
       notes: input.notes ?? null,
       links: input.links ?? [],
+      stage_notes: alignNotes(input.stage_notes ?? [], stages),
       sort_order: input.sort_order ?? nextSortOrder(all),
       finished_at: input.status === "done" ? now() : null,
     };
@@ -201,6 +207,7 @@ export class DataActions {
     const next: Project = { ...current, ...patch, updated_at: now() };
     if (patch.title !== undefined) next.title = patch.title.trim();
     next.stage = clampStage(next.stage, next.stages);
+    next.stage_notes = alignNotes(next.stage_notes ?? [], next.stages);
     await this.save("projects", [next]);
     return next;
   }
@@ -213,6 +220,16 @@ export class DataActions {
   }
 
   /** Move to a stage (kept within the list of stages). */
+  /** Write (or clear, with "") the note for one stage of a project. */
+  async setStageNote(id: string, stageIndex: number, note: string) {
+    const current = await this.db.projects.get(id);
+    if (!current) throw new Error("That project no longer exists.");
+    if (stageIndex < 0 || stageIndex >= current.stages.length) throw new Error("That stage no longer exists.");
+    const notes = alignNotes(current.stage_notes ?? [], current.stages);
+    notes[stageIndex] = note.trim();
+    return this.updateProject(id, { stage_notes: notes });
+  }
+
   async setProjectStage(id: string, stage: number) {
     return this.updateProject(id, { stage });
   }
