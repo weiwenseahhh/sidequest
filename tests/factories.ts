@@ -35,6 +35,7 @@ export function project(overrides: Partial<Project> = {}): Project {
     client_id: null,
     role: null,
     stages: ["A"],
+    stage_notes: [],
     stage: 0,
     status: "active",
     summary: null,

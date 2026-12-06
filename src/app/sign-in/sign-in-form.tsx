@@ -27,6 +27,7 @@ function deviceTimeZone() {
 export function SignInForm() {
   const searchParams = useSearchParams();
   const linkFailed = searchParams.get("error") === "link";
+  const accountDeleted = searchParams.get("deleted") === "1";
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>(
     linkFailed
@@ -91,6 +92,11 @@ export function SignInForm() {
 
   return (
     <div className="space-y-5">
+      {accountDeleted && status.kind === "idle" && (
+        <p role="status" className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
+          Your account and everything in it has been deleted.
+        </p>
+      )}
       <form onSubmit={sendLink} className="space-y-3">
         <label htmlFor="email" className="block font-medium">
           Email

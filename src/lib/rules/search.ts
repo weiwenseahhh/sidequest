@@ -51,6 +51,7 @@ export function search(
         p.summary,
         p.next_step,
         p.notes,
+        ...(p.stage_notes ?? []),
         p.client_id ? clientName.get(p.client_id) : null,
       ]),
     )

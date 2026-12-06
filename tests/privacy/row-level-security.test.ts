@@ -388,4 +388,32 @@ describe.skipIf(!adminUrl)("Row Level Security: each user only sees their own da
     );
     expect(realtime.rows.map((r) => r.tablename)).toEqual([...TABLES].sort());
   });
+
+  it("stops signed-out visitors deleting any account", async () => {
+    await db.query("begin");
+    try {
+      await db.query("set local role anon");
+      await expect(db.query("select public.delete_my_account()")).rejects.toThrow(/permission denied/);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+
+  // Runs last: it really deletes user B.
+  it("deletes only the caller's own account, with all of their data", async () => {
+    await asUserCommit(userB, async (c) => {
+      const client = await c.query("insert into clients (name) values ('B client') returning id");
+      await c.query("insert into projects (title, client_id) values ('B project', $1)", [client.rows[0].id]);
+      await c.query("insert into stage_templates (name, stages) values ('B template', '{One}')");
+    });
+
+    await asUserCommit(userB, (c) => c.query("select public.delete_my_account()"));
+
+    const users = await db.query("select id from auth.users order by email");
+    expect(users.rows).toEqual([{ id: userA }]);
+    for (const table of TABLES) {
+      const { rows } = await db.query(`select user_id from ${table}`);
+      expect(rows, `${table} after B deleted their account`).toEqual([{ user_id: userA }]);
+    }
+  });
 });

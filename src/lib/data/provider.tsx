@@ -175,3 +175,15 @@ export function useProfile() {
   const { db } = useData();
   return useLiveQuery(async () => (await db.profiles.toArray())[0] ?? null, [db]);
 }
+
+/** The person's own stage templates, A–Z. `undefined` while loading. */
+export function useStageTemplates() {
+  const { db } = useData();
+  return useLiveQuery(
+    async () =>
+      (await db.stage_templates.toArray())
+        .filter((t) => !t.deleted_at)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    [db],
+  );
+}

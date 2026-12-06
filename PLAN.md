@@ -13,7 +13,6 @@ Draft, 6 Dec 2026. Based on the app brief (`docs/BRIEF.md`). Nothing is built ye
 | Offline | IndexedDB on the device (Dexie) + a queue of unsent changes | Every change saves on the device first, then syncs. Built into the data layer from step 2, switched on fully in step 7. |
 | Home screen app | Web app manifest + service worker (Serwist) | "Add to home screen", works with bad signal. No app store. |
 | Dates | date-fns + date-fns-tz | Every calculation uses the user's own time zone and local "today". |
-| Morning email | Resend + a Vercel Cron job every 15 minutes | Sends to each user whose chosen local time has just passed. |
 | Tests | Vitest for the rules (overdue, next item, sort order, repeats, late payment); Playwright for the "done means" path | The rules section of the brief becomes a test file. |
 | Usage stats (step 8) | Vercel Web Analytics or Plausible | No cookies, no personal data. |
 | Payments (step 11) | Stripe Checkout + customer portal | Later, after testing. |
@@ -27,7 +26,7 @@ These are cheap to get right now and expensive to change later.
 - Last write wins per row, using updated_at. That is enough for one person using two devices.
 - Repeating items are stored once, with a repeat rule. Occurrences are worked out on the device. Ticking off or changing one occurrence stores an exception row for that date, so the rest stay open. "Change all future ones" splits the series at that date.
 - Money is stored as an amount in minor units plus a currency code (for example 150000 + "SGD"). Totals are added up per currency and never mixed.
-- Each user's time zone is stored (taken from the browser at sign-up, editable). The morning email needs it on the server.
+- Each user's time zone is stored (taken from the browser at sign-up). Not used yet; kept for reminders later.
 
 ## Database tables (step 1)
 
@@ -49,7 +48,7 @@ The brief's 11 steps, each finished and checked before the next.
 3. Dates: add, edit, tick off, repeats. Project detail with the stage stepper.
 4. Today and Next 7 days panels, summary figures.
 5. Clients screen, Timeline, search.
-6. First-run setup, Settings, stage templates, morning email.
+6. First-run setup, Settings, stage templates. (Morning email dropped: see decisions below.)
 7. Offline sync switched on, Money section, empty states, errors, celebration, phone polish.
 8. Privacy page, privacy-friendly usage stats.
 9. Deploy to Vercel, test on a real phone.
@@ -60,6 +59,9 @@ The brief's 11 steps, each finished and checked before the next.
 
 - **6 Dec 2026 – Audience narrowed.** For now Sidequest is for people working in live performance and music studios (stage crew, sound and lighting engineers, performing and session musicians, musical directors, producers, mix and mastering engineers, composers). The brief's other fields (design, photo, video, writing) are set aside.
 - **Stage templates moved forward from step 6.** The project form picks stages from a built-in template (General; Live: performing musician, musical director, live sound engineer, lighting designer/operator, stage crew & production, stage manager; Studio: producer, session musician, recording engineer, mix engineer, mastering engineer, composer/arranger), remembers the last one used on the device, has an optional editor to rename, reorder, add and remove stages, and a "Custom" choice that starts from empty stages. Saving your own templates stays in step 6. The templates are in `src/lib/rules/stage-templates.ts`.
+- **6 Dec 2026 – No morning email.** Reminders will come later as notifications from an installed app instead, so step 6 doesn't send email and Settings has no email or time-zone options. The profile's email and time-zone columns stay in the database, unused.
+- **6 Dec 2026 – A note for each stage.** On a project page you can tap any stage to read or write its note (the current stage's note shows by default), and the project's general notes can be written in place too. Stage notes move with their stage when stages are renamed or reordered in Edit project; removing a stage with a note, or switching to a template without that stage, asks first. Stored as `projects.stage_notes` (one entry per stage). Search and the projects spreadsheet include them.
+- **6 Dec 2026 – Settings and first run (step 6).** New accounts get a three-step setup (your work → the stages new projects start with, plus currency; first client; first project), every step skippable. Settings has: stages for new projects, currency, your own stage templates (new, copy a built-in one, edit, delete), export (everything as JSON, or projects/dates/clients as spreadsheets), sign out, and delete account (type DELETE). "Sign out" moved from the top bar into Settings; the top bar has a Settings button instead.
 
 ## What I need from you
 

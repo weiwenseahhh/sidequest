@@ -40,6 +40,8 @@ export type Project = BaseRow & {
   client_id: string | null;
   role: string | null;
   stages: string[];
+  /** A note per stage, in the same order as stages ("" = none). May be shorter than stages. */
+  stage_notes: string[];
   stage: number;
   status: ProjectStatus;
   summary: string | null;
@@ -99,9 +101,23 @@ export type ItemException = BaseRow & {
   changes: OccurrenceChanges;
 };
 
+/** A stage list the person saved for themselves (built-in ones live in the app). */
+export type StageTemplateRow = BaseRow & {
+  name: string;
+  field: string | null;
+  stages: string[];
+};
+
 /** Tables kept on the device and synced, in the order they must be sent
  *  (a client must reach the server before a project that links to it). */
-export const SYNCED_TABLES = ["profiles", "clients", "projects", "items", "item_exceptions"] as const;
+export const SYNCED_TABLES = [
+  "profiles",
+  "clients",
+  "projects",
+  "items",
+  "item_exceptions",
+  "stage_templates",
+] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
 export const DEFAULT_STAGES = ["Brief", "In progress", "Client review", "Revisions", "Delivered"];

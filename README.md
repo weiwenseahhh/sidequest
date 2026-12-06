@@ -2,7 +2,7 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 5 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, and search. First-run setup, Settings and the morning email come in step 6.
+**Status: build step 6 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, and Settings (your work, currency, your own stage templates, export, delete account).
 
 ---
 
@@ -12,7 +12,8 @@ A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs
 | --- | --- |
 | `src/app/sign-in` | The sign-in page (email link or Google). |
 | `src/app/auth/callback` | Where sign-in links and Google send people back to. |
-| `src/app/(app)/board`, `projects`, `clients`, `timeline` | The signed-in screens: the Board, the project and client forms, a simple client list. Timeline is a placeholder. |
+| `src/app/(app)/board`, `projects`, `clients`, `timeline`, `search`, `dates` | The signed-in screens: the Board, projects, clients, dates, the Timeline and search. |
+| `src/app/(app)/welcome`, `settings` | The three-step setup for new accounts, and Settings. |
 | `src/lib/data` | Saves every change on the device first (IndexedDB), then syncs it with Supabase. |
 | `src/lib/rules` | The app's rules (stages, Board order, money, client colours), each with tests. |
 | `src/proxy.ts` | Runs before every page. Sends signed-out visitors to sign-in and signed-in visitors to the Board. (Next.js 16 renamed "middleware" to "proxy" – same thing.) |
@@ -44,6 +45,11 @@ Throughout, **YOUR-APP** means your Vercel address (for example `sidequest-abc.v
 4. Check: open **Table Editor**. You should see six tables: `profiles`, `clients`, `projects`, `items`, `item_exceptions`, `stage_templates`. Each should show as protected by RLS (no "RLS disabled" warning).
 
 Run each migration file only once, in name order. Future build steps will add new files here; you'll run only the new ones.
+
+**Step 6 added two files.** If you already ran the first one, run just these, one at a time, the same way (copy, paste into a new query, **Run**, "Success. No rows returned"):
+
+- `supabase/migrations/20261213000000_delete_account.sql` – lets people delete their own account from Settings. Until it's run, "Delete my account" says it isn't set up yet and deletes nothing.
+- `supabase/migrations/20261214000000_stage_notes.sql` – adds a note for each stage of a project. **Run this one before the new version goes live**: until it's run, the new version can't save changes to projects (they wait on the device and go through once it's run).
 
 ### 3. Get your two Supabase keys
 
