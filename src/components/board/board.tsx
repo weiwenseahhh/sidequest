@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
+import { AgendaPanels } from "./agenda";
+import { Figures } from "./figures";
 import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
 import type { Client } from "@/lib/data/types";
 import { clientColor } from "@/lib/palette";
 import { useProjectSummaries } from "@/lib/hooks/use-summaries";
+import { paymentBadge } from "@/lib/rules/money";
 import { finishedThisYear } from "@/lib/rules/projects";
 
 const FILTER_KEY = "sidequest:board-client";
@@ -54,33 +57,53 @@ export function Board() {
     };
   }, [board, projects, activeFilter]);
 
-  if (!projects || !clients) return <p className="text-muted">Loading your projects…</p>;
+  const lookup = useMemo(
+    () => ({
+      projects: new Map((projects ?? []).map((p) => [p.id, p] as const)),
+      clients: clientsById,
+    }),
+    [projects, clientsById],
+  );
+
+  if (!board || !projects || !clients) return <p className="text-muted">Loading your projects…</p>;
   if (projects.length === 0 && !status?.loaded) {
     return <p className="text-muted">Loading your projects…</p>;
   }
 
   const currency = profile?.currency ?? "USD";
   const completed = finishedThisYear(projects);
+  const toInvoice = finished.filter((p) => paymentBadge(p, currency)?.tone === "todo").length;
 
-  if (projects.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-line bg-surface p-6 text-center sm:p-10">
-        <p className="font-heading text-xl font-semibold">No projects yet.</p>
-        <p className="mt-1 text-muted">Start with the job you&apos;re most worried about.</p>
-        <Link href="/projects/new" className="btn-primary mt-5 no-underline">
-          New project
-        </Link>
-      </div>
-    );
-  }
+  const noProjects = (
+    <div className="rounded-xl border border-dashed border-line bg-surface p-6 text-center sm:p-10">
+      <p className="font-heading text-xl font-semibold">No projects yet.</p>
+      <p className="mt-1 text-muted">Start with the job you&apos;re most worried about.</p>
+      <Link href="/projects/new" className="btn-primary mt-5 no-underline">
+        New project
+      </Link>
+    </div>
+  );
+  const hasDates = board.agenda.today.length + board.agenda.next.length > 0;
+
+  // A brand-new board: just the friendly start.
+  if (projects.length === 0 && !hasDates) return noProjects;
 
   return (
     <div className="space-y-6">
-      {clients.length > 0 && (
-        <ClientFilter clients={clients} value={activeFilter} onChange={setFilter} />
+      <AgendaPanels agenda={board.agenda} today={board.today} lookup={lookup} />
+      {projects.length > 0 && <Figures figures={board.figures} />}
+      {projects.length === 0 && noProjects}
+
+      {projects.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="font-heading text-lg font-semibold">Projects</h2>
+          {clients.length > 0 && (
+            <ClientFilter clients={clients} value={activeFilter} onChange={setFilter} />
+          )}
+        </div>
       )}
 
-      {active.length > 0 ? (
+      {projects.length === 0 ? null : active.length > 0 ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {active.map((p) => (
             <li key={p.id} className="flex">
@@ -109,6 +132,11 @@ export function Board() {
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 font-medium">
             <span>
               Finished ({finished.length})
+              {toInvoice > 0 && (
+                <span className="ml-2 rounded-md border border-accent-text px-2 py-0.5 text-sm text-accent-text">
+                  {toInvoice} to invoice
+                </span>
+              )}
             </span>
             <span className="text-sm font-normal text-muted">
               {completed === 1 ? "1 quest" : `${completed} quests`} completed this year

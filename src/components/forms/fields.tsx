@@ -60,7 +60,7 @@ export function ConfirmDeleteButton({
       onClick={armed ? onConfirm : onArm}
       className={`inline-flex min-h-11 items-center justify-center rounded-lg border px-4 font-medium ${
         armed
-          ? "border-overdue bg-overdue text-white"
+          ? "border-overdue bg-overdue text-overdue-ink"
           : "border-line bg-surface text-overdue hover:bg-surface-2"
       }`}
     >

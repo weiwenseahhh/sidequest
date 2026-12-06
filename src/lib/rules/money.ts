@@ -83,6 +83,41 @@ export function unpaidLabel(
   return null;
 }
 
+/** The fee in words: "$2,400", "$600 · day rate", "Hourly", or null when there's no fee. */
+export function feeText(
+  project: Pick<Project, "fee_amount" | "fee_currency" | "fee_type">,
+  fallbackCurrency: string,
+) {
+  const type = project.fee_type === "fixed" ? null : FEE_TYPE_LABELS[project.fee_type];
+  if (project.fee_amount !== null) {
+    const amount = formatMoney(project.fee_amount, project.fee_currency ?? fallbackCurrency);
+    return type ? `${amount} · ${type.toLowerCase()}` : amount;
+  }
+  return type;
+}
+
+/**
+ * The money line on a card. Invoicing happens at the end of a job, so:
+ * still running → just the fee (quiet); finished but not invoiced → "To invoice";
+ * invoiced → "Unpaid"; paid → nothing.
+ */
+export function paymentBadge(
+  project: Pick<
+    Project,
+    "fee_amount" | "fee_currency" | "fee_type" | "payment_status" | "status"
+  >,
+  fallbackCurrency: string,
+): { text: string; tone: "quiet" | "todo" | "owed" } | null {
+  if (project.payment_status === "paid") return null;
+  if (project.payment_status === "invoiced") {
+    const owed = unpaidLabel(project, fallbackCurrency);
+    return { text: owed ?? "Unpaid", tone: "owed" };
+  }
+  const fee = feeText(project, fallbackCurrency);
+  if (!fee) return null; // no fee (e.g. personal work): nothing to invoice
+  return project.status === "done" ? { text: `To invoice · ${fee}`, tone: "todo" } : { text: fee, tone: "quiet" };
+}
+
 /** Every currency the browser knows, with names, for the currency picker. */
 export function currencyOptions(locale?: string) {
   const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : [];

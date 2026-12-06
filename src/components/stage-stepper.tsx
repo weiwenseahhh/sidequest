@@ -45,7 +45,7 @@ export function StageStepper({
               <span
                 aria-hidden="true"
                 className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold sm:h-2 sm:w-auto sm:rounded-full sm:border-0 ${
-                  done || current ? "border-[var(--stage)] bg-[var(--stage)] text-white" : "border-line"
+                  done || current ? "border-[var(--stage)] bg-[var(--stage)] text-surface" : "border-line"
                 }`}
                 style={
                   !done && !current

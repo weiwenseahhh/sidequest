@@ -5,13 +5,13 @@ import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ClientChip, RoleChip } from "@/components/client-chip";
 import { OccurrenceRow, occurrenceHref } from "@/components/occurrence-row";
+import { MoneyPanel } from "@/components/money-panel";
 import { StageStepper } from "@/components/stage-stepper";
-import { useClient, useData, useProfile, useProject, useSyncStatus } from "@/lib/data/provider";
-import type { PaymentStatus, Project } from "@/lib/data/types";
+import { useClient, useData, useProject, useSyncStatus } from "@/lib/data/provider";
+import type { Project } from "@/lib/data/types";
 import { useProjectSummaries } from "@/lib/hooks/use-summaries";
-import { countdown, formatDay, today as todayDate, type ISODate } from "@/lib/rules/dates";
+import { countdown, formatDay, type ISODate } from "@/lib/rules/dates";
 import { isOverdue, waitingDays, type Occurrence, type ProjectSummary } from "@/lib/rules/items";
-import { FEE_TYPE_LABELS, PAYMENT_STATUS_LABELS, formatMoney } from "@/lib/rules/money";
 import { normalizeUrl } from "@/lib/rules/projects";
 import { clientColor } from "@/lib/palette";
 
@@ -49,6 +49,11 @@ export function ProjectDetail() {
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
 
   const finished = project.status === "done";
+  // A finished job that hasn't been invoiced: ask for the invoice up top.
+  const invoiceDue =
+    finished &&
+    project.payment_status === "not_invoiced" &&
+    (project.fee_amount !== null || project.fee_type !== "fixed");
 
   return (
     <div className="space-y-6">
@@ -110,6 +115,8 @@ export function ProjectDetail() {
         </button>
       </div>
 
+      {invoiceDue && <MoneyPanel project={project} prominent />}
+
       <StageStepper
         project={project}
         color={color}
@@ -123,7 +130,7 @@ export function ProjectDetail() {
         </div>
         <aside className="space-y-6">
           <WaitingOn questions={summary?.questions ?? []} today={today} projectId={project.id} />
-          <Money project={project} />
+          {!invoiceDue && <MoneyPanel project={project} />}
           <Links project={project} />
           {project.notes && (
             <Panel title="Notes">
@@ -324,49 +331,6 @@ function WaitingOn({
       <Link href={`/dates/new?project=${projectId}&kind=question`} className="mt-2 inline-block text-sm">
         + Add
       </Link>
-    </Panel>
-  );
-}
-
-function Money({ project }: { project: Project }) {
-  const { actions } = useData();
-  const profile = useProfile();
-  const currency = project.fee_currency ?? profile?.currency ?? "USD";
-  const fee =
-    project.fee_amount !== null
-      ? `${formatMoney(project.fee_amount, currency)}${project.fee_type === "fixed" ? "" : ` · ${FEE_TYPE_LABELS[project.fee_type].toLowerCase()}`}`
-      : project.fee_type !== "fixed"
-        ? FEE_TYPE_LABELS[project.fee_type]
-        : null;
-
-  const setPayment = (value: PaymentStatus) => {
-    const patch: { payment_status: PaymentStatus; invoice_date?: string } = { payment_status: value };
-    // Invoicing now: remember the date, unless one is already set.
-    if (value === "invoiced" && !project.invoice_date) patch.invoice_date = todayDate();
-    void actions.updateProject(project.id, patch);
-  };
-
-  return (
-    <Panel title="Money">
-      <p className={fee ? "text-lg font-medium" : "text-sm text-muted"}>{fee ?? "No fee added."}</p>
-      <label className="mt-3 block text-sm font-medium" htmlFor="payment-status">
-        Payment
-      </label>
-      <select
-        id="payment-status"
-        className="input mt-1"
-        value={project.payment_status}
-        onChange={(e) => setPayment(e.target.value as PaymentStatus)}
-      >
-        {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      {project.invoice_date && project.payment_status !== "not_invoiced" && (
-        <p className="mt-2 text-sm text-muted">Invoiced {formatDay(project.invoice_date)}</p>
-      )}
     </Panel>
   );
 }

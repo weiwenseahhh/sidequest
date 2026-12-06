@@ -24,6 +24,7 @@
   --accent-text: #8a5a00; /* accent used as text/links on the page */
 
   --overdue: #c8251a;
+  --overdue-ink: #ffffff; /* text on an overdue badge */
 
   --client-0: #2f6feb; /* blue */
   --client-1: #0f8f82; /* teal */
@@ -50,6 +51,7 @@
     --accent-text: #f5c451;
 
     --overdue: #ff6b5e;
+    --overdue-ink: #1c1b19;
 
     --client-0: #6b9bff;
     --client-1: #3cc4b4;
@@ -74,6 +76,7 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-text: var(--accent-text);
   --color-overdue: var(--overdue);
+  --color-overdue-ink: var(--overdue-ink);
   --color-client-0: var(--client-0);
   --color-client-1: var(--client-1);
   --color-client-2: var(--client-2);
