@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/*
+ * Sidequest colours.
+ * - Calm neutral base.
+ * - One warm accent (yellow) for buttons, links and the logo.
+ * - Red ("overdue") is used ONLY for overdue things and errors.
+ * - 8 client colours (0-7). Projects/clients store just the number.
+ * Light values first; dark values follow the device setting below.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --surface-2: #efede8;
+  --text: #1c1b19;
+  --muted: #66625b;
+  --line: #e0ddd6;
+
+  --accent: #f5b83d; /* button fill */
+  --accent-hover: #eba721;
+  --accent-ink: #1c1b19; /* text on the accent */
+  --accent-text: #8a5a00; /* accent used as text/links on the page */
+
+  --overdue: #c8251a;
+
+  --client-0: #2f6feb; /* blue */
+  --client-1: #0f8f82; /* teal */
+  --client-2: #3a8a35; /* green */
+  --client-3: #7c5cd6; /* violet */
+  --client-4: #c93b93; /* pink */
+  --client-5: #a8652f; /* clay */
+  --client-6: #6f7d1f; /* olive */
+  --client-7: #56677d; /* slate */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141412;
+    --surface: #1d1c1a;
+    --surface-2: #272623;
+    --text: #edebe6;
+    --muted: #a39f97;
+    --line: #34322e;
+
+    --accent: #f5c451;
+    --accent-hover: #ffd36e;
+    --accent-ink: #1c1b19;
+    --accent-text: #f5c451;
+
+    --overdue: #ff6b5e;
+
+    --client-0: #6b9bff;
+    --client-1: #3cc4b4;
+    --client-2: #6fc267;
+    --client-3: #a891f0;
+    --client-4: #ee7cc2;
+    --client-5: #d99a63;
+    --client-6: #b4c45a;
+    --client-7: #93a5bd;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-overdue: var(--overdue);
+  --color-client-0: var(--client-0);
+  --color-client-1: var(--client-1);
+  --color-client-2: var(--client-2);
+  --color-client-3: var(--client-3);
+  --color-client-4: var(--client-4);
+  --color-client-5: var(--client-5);
+  --color-client-6: var(--client-6);
+  --color-client-7: var(--client-7);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-familjen), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    /* Tabular numbers: digits line up in dates, counts and money. */
+    font-variant-numeric: tabular-nums;
+  }
+  a {
+    color: var(--accent-text);
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent-text);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Form inputs are 16px so phones don't zoom in; 44px tall for easy tapping. */
+  .input {
+    @apply block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-text placeholder:text-muted;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 font-medium text-text transition-colors hover:bg-surface-2 disabled:opacity-60;
+  }
+}
