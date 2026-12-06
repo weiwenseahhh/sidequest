@@ -1,13 +1,15 @@
 /**
  * Built-in stage templates for live performance and music studio work.
- * People pick one when creating a project; their own saved templates come
- * in a later step (stored in the stage_templates table).
+ * People pick one when creating a project, and can save their own in
+ * Settings (stored in the stage_templates table).
  */
+
+import type { StageTemplateRow } from "../data/types";
 
 export type StageTemplate = {
   id: string;
   name: string;
-  group: "General" | "Live" | "Studio";
+  group: "General" | "Live" | "Studio" | "Your own";
   stages: string[];
 };
 
@@ -98,15 +100,24 @@ export const STAGE_TEMPLATES: StageTemplate[] = [
 
 export const DEFAULT_TEMPLATE_ID = "general";
 
-export function templateById(id: string | null | undefined) {
-  return STAGE_TEMPLATES.find((t) => t.id === id);
+/** The person's saved templates, ready to sit next to the built-in ones. */
+export function ownTemplates(rows: StageTemplateRow[] | undefined): StageTemplate[] {
+  return (rows ?? [])
+    .filter((r) => !r.deleted_at && r.stages.length > 0)
+    .map((r) => ({ id: r.id, name: r.name, group: "Your own", stages: r.stages }));
+}
+
+/** A template by id: the person's own first, then the built-in ones. */
+export function templateById(id: string | null | undefined, own: StageTemplate[] = []) {
+  if (!id) return undefined;
+  return own.find((t) => t.id === id) ?? STAGE_TEMPLATES.find((t) => t.id === id);
 }
 
 /** Which template a list of stages came from, or undefined if it's been customised. */
-export function matchTemplate(stages: string[]) {
-  return STAGE_TEMPLATES.find(
-    (t) => t.stages.length === stages.length && t.stages.every((s, i) => s === stages[i]),
-  );
+export function matchTemplate(stages: string[], own: StageTemplate[] = []) {
+  const same = (t: StageTemplate) =>
+    t.stages.length === stages.length && t.stages.every((s, i) => s === stages[i]);
+  return own.find(same) ?? STAGE_TEMPLATES.find(same);
 }
 
 export const TEMPLATE_GROUPS = ["General", "Live", "Studio"] as const;

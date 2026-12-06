@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
 import { ALL_CLIENTS, BOARD_FILTER_KEY } from "@/lib/board-filter";
 import { AgendaPanels } from "./agenda";
 import { Figures } from "./figures";
-import { useClients, useProfile, useSyncStatus } from "@/lib/data/provider";
+import { useClients, useData, useProfile, useSyncStatus } from "@/lib/data/provider";
 import type { Client } from "@/lib/data/types";
 import { clientColor } from "@/lib/palette";
 import { useProjectSummaries } from "@/lib/hooks/use-summaries";
@@ -38,6 +39,29 @@ export function Board() {
   const profile = useProfile();
   const status = useSyncStatus();
   const [filter, setFilter] = useRememberedFilter();
+  const router = useRouter();
+  const { db } = useData();
+
+  // Someone brand new (nothing set up, nothing added): start with the short setup.
+  const firstRun = Boolean(
+    status?.loaded &&
+      profile &&
+      !profile.setup_done &&
+      projects?.length === 0 &&
+      clients?.length === 0,
+  );
+  useEffect(() => {
+    if (!firstRun) return;
+    // This page is kept in the background and can wake up with old values:
+    // check the saved profile itself before sending anyone to setup.
+    let cancelled = false;
+    void db.profiles.toArray().then(([saved]) => {
+      if (!cancelled && saved && !saved.setup_done) router.replace("/welcome");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [firstRun, db, router]);
 
   const clientsById = useMemo(
     () => new Map((clients ?? []).map((c) => [c.id, c] as const)),
@@ -66,7 +90,7 @@ export function Board() {
     [projects, clientsById],
   );
 
-  if (!board || !projects || !clients) return <p className="text-muted">Loading your projects…</p>;
+  if (!board || !projects || !clients || firstRun) return <p className="text-muted">Loading your projects…</p>;
   if (projects.length === 0 && !status?.loaded) {
     return <p className="text-muted">Loading your projects…</p>;
   }

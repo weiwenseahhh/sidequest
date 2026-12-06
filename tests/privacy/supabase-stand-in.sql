@@ -41,3 +41,4 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 -- Supabase gives anon and authenticated access to new tables by default and
 -- relies on Row Level Security to restrict them. Mirror that here.
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

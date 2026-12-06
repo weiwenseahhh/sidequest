@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
-import { useClients, useData, useProfile, useProjects } from "@/lib/data/provider";
+import { useClients, useData, useProfile, useProjects, useStageTemplates } from "@/lib/data/provider";
 import {
   type FeeType,
   type PaymentStatus,
@@ -18,7 +18,13 @@ import {
   parseMoney,
 } from "@/lib/rules/money";
 import { findClientByName, normalizeUrl } from "@/lib/rules/projects";
-import { DEFAULT_TEMPLATE_ID, matchTemplate, templateById } from "@/lib/rules/stage-templates";
+import {
+  DEFAULT_TEMPLATE_ID,
+  matchTemplate,
+  ownTemplates,
+  templateById,
+  type StageTemplate,
+} from "@/lib/rules/stage-templates";
 import { ConfirmDeleteButton, Field } from "./fields";
 import { StagePicker, toRows, type StageRow } from "./stage-picker";
 
@@ -46,10 +52,12 @@ type Errors = Partial<Record<"title" | "stages" | "fee" | "paymentTerms" | "link
 const LAST_TEMPLATE_KEY = "sidequest:last-template";
 
 /** New projects start with the template used last on this device, else the profile's field. */
-function startingStages(profileField: string | null) {
+function startingStages(profileField: string | null, own: StageTemplate[]) {
   const saved = typeof window !== "undefined" ? window.localStorage.getItem(LAST_TEMPLATE_KEY) : null;
   return (
-    templateById(saved) ?? templateById(profileField) ?? templateById(DEFAULT_TEMPLATE_ID)!
+    templateById(saved, own) ??
+    templateById(profileField, own) ??
+    templateById(DEFAULT_TEMPLATE_ID)!
   ).stages;
 }
 
@@ -90,6 +98,8 @@ export function ProjectForm({ project }: { project: Project | null }) {
   const clients = useClients();
   const projects = useProjects();
   const profile = useProfile();
+  const savedTemplates = useStageTemplates();
+  const own = useMemo(() => ownTemplates(savedTemplates), [savedTemplates]);
   const clientListId = useId();
 
   // The currency to suggest: the one used last, else the profile's.
@@ -105,7 +115,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
 
   const profileField = profile?.field ?? null;
   const [draft, setDraft] = useState<Draft>(() =>
-    draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField)),
+    draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField, own)),
   );
   const [touched, setTouched] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -117,8 +127,8 @@ export function ProjectForm({ project }: { project: Project | null }) {
   useEffect(() => {
     if (touched) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the untouched form with loaded data
-    setDraft(draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField)));
-  }, [project, currentClientName, defaultCurrency, profileField, touched]);
+    setDraft(draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField, own)));
+  }, [project, currentClientName, defaultCurrency, profileField, own, touched]);
 
   useEffect(() => {
     if (!confirmDelete) return;
@@ -216,10 +226,10 @@ export function ProjectForm({ project }: { project: Project | null }) {
         : await actions.createProject(fields);
 
       // This page is kept in the background after leaving it, so start fresh next time.
-      const template = matchTemplate(stages);
+      const template = matchTemplate(stages, own);
       if (template) window.localStorage.setItem(LAST_TEMPLATE_KEY, template.id);
       setTouched(false);
-      setDraft(draftFrom(null, "", defaultCurrency, startingStages(profileField)));
+      setDraft(draftFrom(null, "", defaultCurrency, startingStages(profileField, own)));
       router.push(`/projects/${saved.id}`);
     } catch (e) {
       // Keep everything typed; just say what went wrong.
