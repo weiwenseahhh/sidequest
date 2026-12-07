@@ -2,9 +2,9 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 8 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, Settings (your work, currency, your own stage templates, export, delete account), working offline, a "Who owes you" list, phone polish, a privacy page (`/privacy`) and privacy-friendly usage stats.
+**Status: build step 9 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, Settings (your work, currency, your own stage templates, export, delete account), working offline, a "Who owes you" list, phone polish, a privacy page (`/privacy`), privacy-friendly usage stats, and signing in with a code from the email (for the app on a phone's home screen).
 
-**Step 8 needs no database changes.** It needs one switch in Vercel to start counting visits: see [step 8 below](#8-turn-on-usage-stats). Offline use starts working after the app has been opened once with a connection on that device.
+**Step 9 needs no database changes.** It needs the updated email templates in [setup step 6](#6-make-email-links-work-on-any-device-and-add-the-sign-in-code), and testing on a real phone with [docs/PHONE-TEST.md](docs/PHONE-TEST.md). Offline use starts working after the app has been opened once with a connection on that device.
 
 ---
 
@@ -85,22 +85,20 @@ In Supabase: **Authentication → URL Configuration**.
    - `http://localhost:3000/**` (only needed if you run the app on your own computer)
    - Optional, for Vercel preview builds: `https://*-YOUR-VERCEL-TEAM.vercel.app/**`
 
-### 6. Make email links work on any device
+### 6. Make email links work on any device (and add the sign-in code)
 
-By default, an email link only works in the same browser that asked for it. People often ask on their laptop and open the email on their phone (or in their mail app's built-in browser), so change the email templates:
+By default, an email link only works in the same browser that asked for it. People often ask on their laptop and open the email on their phone, and on an iPhone the app added to the home screen can't receive links at all (they open in Safari instead). So the email gets a link that works anywhere **and** a code people can type into the app.
 
 1. In Supabase: **Authentication → Emails → Templates**.
-2. Open **Magic Link**. In the message body, replace `{{ .ConfirmationURL }}` with:
+2. Open **Magic Link** and replace the whole message body with:
+   ```html
+   <h2>Sign in to Sidequest</h2>
+   <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in to Sidequest</a></p>
+   <p>Or type this code in the app: <strong>{{ .Token }}</strong></p>
+   <p>If you didn't ask to sign in, you can ignore this email.</p>
    ```
-   {{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email
-   ```
-   For example: `<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in to Sidequest</a>`
 3. Do the same in **Confirm signup** (that's the one a brand-new person receives).
 4. Save both.
-
-(This relies on step 5. If a link's address isn't on the Redirect URLs list, Supabase falls back to the Site URL and the link won't work.)
-
-**Before inviting testers:** Supabase's built-in email sender only sends a few emails an hour, which is fine for you alone but not for 10 people. Later we'll connect a proper sender (Resend) under **Authentication → Emails → SMTP Settings**. Email-link sign-in for just you works without it.
 
 ### 7. Set up "Continue with Google" (step by step)
 
