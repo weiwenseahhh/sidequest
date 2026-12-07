@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, useRef } from "react";
 import { useClients, useData, useProfile, useProjects, useStageTemplates } from "@/lib/data/provider";
 import {
   type FeeType,
@@ -120,7 +120,12 @@ export function ProjectForm({ project }: { project: Project | null }) {
   const [draft, setDraft] = useState<Draft>(() =>
     draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField, own)),
   );
-  const [touched, setTouched] = useState(false);
+  // A ref, not state: the fill-in below can run a moment after the first
+  // keystroke, and must already see that typing has started.
+  const touched = useRef(false);
+  const setTouched = (value: boolean) => {
+    touched.current = value;
+  };
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -128,10 +133,10 @@ export function ProjectForm({ project }: { project: Project | null }) {
   // Data loads a moment after the form appears: fill in what arrived, unless
   // the person has already started typing.
   useEffect(() => {
-    if (touched) return;
+    if (touched.current) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the untouched form with loaded data
     setDraft(draftFrom(project, currentClientName, defaultCurrency, startingStages(profileField, own)));
-  }, [project, currentClientName, defaultCurrency, profileField, own, touched]);
+  }, [project, currentClientName, defaultCurrency, profileField, own]);
 
   useEffect(() => {
     if (!confirmDelete) return;

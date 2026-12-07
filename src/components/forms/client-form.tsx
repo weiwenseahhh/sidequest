@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, useRef } from "react";
 import { useClients, useData } from "@/lib/data/provider";
 import type { Client } from "@/lib/data/types";
 import { CLIENT_COLOR_NAMES, clientColor } from "@/lib/palette";
@@ -35,16 +35,21 @@ export function ClientForm({ client }: { client: Client | null }) {
   const { actions } = useData();
   const clients = useClients();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(client));
-  const [touched, setTouched] = useState(false);
+  // A ref, not state: the fill-in below can run a moment after the first
+  // keystroke, and must already see that typing has started.
+  const touched = useRef(false);
+  const setTouched = (value: boolean) => {
+    touched.current = value;
+  };
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    if (touched) return;
+    if (touched.current) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the untouched form with loaded data
     setDraft(draftFrom(client));
-  }, [client, touched]);
+  }, [client]);
 
   useEffect(() => {
     if (!confirmDelete) return;

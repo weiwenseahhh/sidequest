@@ -166,3 +166,24 @@ describe("sync between the device and the server", () => {
     expect(b.color).toBe(1);
   });
 });
+
+describe("leaving the signed-in screens", () => {
+  it("a sync in progress ends quietly when the device database is closed", async () => {
+    let release!: () => void;
+    const slow: SyncBackend = {
+      upsert: async () => ({ error: null }),
+      pullSince: () =>
+        new Promise((resolve) => {
+          release = () => resolve({ rows: [], error: null });
+        }),
+    };
+    const db = new SidequestDB(`test-${++n}`);
+    const sync = new SyncEngine(db, slow);
+    const running = sync.sync();
+    await new Promise((r) => setTimeout(r, 20)); // now waiting on the server
+    sync.dispose();
+    db.close();
+    release();
+    await expect(running).resolves.toBeUndefined();
+  });
+});

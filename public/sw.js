@@ -18,7 +18,7 @@ const PAGES = `sidequest-pages-${VERSION}`;
 const STATIC = `sidequest-static-${VERSION}`;
 
 // The main screens, saved as soon as the app is installed.
-const APP_PAGES = ["/board", "/clients", "/timeline", "/search", "/settings", "/projects/new", "/dates/new"];
+const APP_PAGES = ["/board", "/clients", "/timeline", "/search", "/settings", "/projects/new", "/dates/new", "/privacy"];
 // One saved copy for every id. Fetched with a made-up id when installing.
 const PATTERNS = [
   [/^\/projects\/(?!new$)[^/]+$/, "/projects/:id"],

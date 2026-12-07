@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
 import { SignInForm } from "./sign-in-form";
@@ -19,6 +20,11 @@ export default function SignInPage() {
             <SignInForm />
           </Suspense>
         </div>
+        <p className="mt-6 text-center text-sm">
+          <Link href="/privacy" className="tap text-muted">
+            Privacy: what&apos;s stored and who can see it
+          </Link>
+        </p>
       </div>
     </main>
   );

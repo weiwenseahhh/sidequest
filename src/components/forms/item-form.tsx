@@ -106,7 +106,12 @@ export function ItemForm({
   const onlyThisOne = canPickScope && scope === "this";
 
   const [draft, setDraft] = useState<Draft>(() => draftFrom(item, occurrence, defaults, todayDate));
-  const [touched, setTouched] = useState(false);
+  // A ref, not state: the fill-in below can run a moment after the first
+  // keystroke, and must already see that typing has started.
+  const touched = useRef(false);
+  const setTouched = (value: boolean) => {
+    touched.current = value;
+  };
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -116,10 +121,10 @@ export function ItemForm({
   // Data loads a moment after the form appears: fill in what arrived, unless
   // the person has already started typing.
   useEffect(() => {
-    if (touched) return;
+    if (touched.current) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync the untouched form with loaded data
     setDraft(draftFrom(item, occurrence, defaults, todayDate));
-  }, [item, occurrence, defaults, todayDate, touched]);
+  }, [item, occurrence, defaults, todayDate]);
 
   // This page is kept in the background after leaving it: start clean next time.
   useLayoutEffect(
