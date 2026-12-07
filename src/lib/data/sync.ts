@@ -47,6 +47,7 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private again = false;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
   private listeners = new Set<() => void>();
   private state: SyncStatus;
 
@@ -111,13 +112,23 @@ export class SyncEngine {
     }, delayMs);
   }
 
+  /**
+   * Stop: called when leaving the signed-in screens, just before the on-device
+   * database is closed. A sync still in progress then ends quietly instead of
+   * failing with "database closed".
+   */
   dispose() {
+    this.disposed = true;
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.listeners.clear();
   }
 
   private async refreshPending() {
-    this.setStatus({ pending: await this.db.outbox.count() });
+    try {
+      this.setStatus({ pending: await this.db.outbox.count() });
+    } catch (e) {
+      if (!this.disposed) throw e;
+    }
   }
 
   private async runOnce() {

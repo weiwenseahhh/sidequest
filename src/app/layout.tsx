@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Familjen_Grotesk, Inter } from "next/font/google";
+import { UsageStats } from "@/components/usage-stats";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served by the app itself,
@@ -34,7 +35,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${familjen.variable} ${inter.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        {children}
+        <UsageStats />
+      </body>
     </html>
   );
 }

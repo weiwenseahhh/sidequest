@@ -2,9 +2,9 @@
 
 A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs/BRIEF.md) for what it does and [PLAN.md](PLAN.md) for how it's being built.
 
-**Status: build step 7 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, Settings (your work, currency, your own stage templates, export, delete account), working offline, a "Who owes you" list, and phone polish.
+**Status: build step 8 of 11** – sign-in, the private database, projects and clients, dates (including repeating ones), project pages with stages, the Board with Today, Next 7 days and summary figures, invoicing at the end of a job, the Clients screen with what you're owed, the Timeline, search, a short first-run setup, Settings (your work, currency, your own stage templates, export, delete account), working offline, a "Who owes you" list, phone polish, a privacy page (`/privacy`) and privacy-friendly usage stats.
 
-**Step 7 needs no database changes and no new settings.** Offline use starts working after the app has been opened once with a connection on that device.
+**Step 8 needs no database changes.** It needs one switch in Vercel to start counting visits: see [step 8 below](#8-turn-on-usage-stats). Offline use starts working after the app has been opened once with a connection on that device.
 
 ---
 
@@ -17,6 +17,8 @@ A deadline and project tracker for freelance creatives. See [docs/BRIEF.md](docs
 | `src/app/(app)/board`, `projects`, `clients`, `timeline`, `search`, `dates` | The signed-in screens: the Board, projects, clients, dates, the Timeline and search. |
 | `src/app/(app)/welcome`, `settings` | The three-step setup for new accounts, and Settings. |
 | `src/lib/data` | Saves every change on the device first (IndexedDB), then syncs it with Supabase. |
+| `src/app/privacy` | The privacy page, open to everyone (linked from sign-in and Settings). |
+| `src/components/usage-stats.tsx`, `src/lib/rules/usage-stats.ts` | Usage stats: Vercel Web Analytics, with page addresses cleaned before they're sent. |
 | `public/sw.js` | The service worker: keeps the app's pages and files on the device so Sidequest opens with no signal. Your data isn't in it (that's in IndexedDB). |
 | `src/app/(app)/view` | The pages for one project, date or client. Addresses stay `/projects/<id>` and so on; `next.config.ts` points them here so one saved copy works for every id, even offline. |
 | `src/lib/rules` | The app's rules (stages, Board order, money, client colours), each with tests. |
@@ -127,7 +129,15 @@ Email links work without this. Do this when you want the Google button to work.
 
 Now "Continue with Google" works. The client secret lives only in Supabase – never put it in this project.
 
-### 8. Try it
+### 8. Turn on usage stats
+
+Sidequest counts page visits with Vercel Web Analytics: no cookies, and the app removes search words and which project, client or date was opened before anything is sent (see `/privacy`).
+
+1. In Vercel, open the **sidequest** project → **Analytics** tab.
+2. Click **Enable** and confirm. The free plan is enough for testing.
+3. After the next deploy, visits show up there within a few minutes. People whose browser sends Do Not Track or Global Privacy Control aren't counted.
+
+### 9. Try it
 
 Open `https://YOUR-APP`. You'll land on the sign-in page. Sign in with an email link and with Google. You should arrive at an empty Board with the Board / Clients / Timeline tabs and a Sign out button. In Supabase's **Table Editor → profiles** you'll see one row for you.
 

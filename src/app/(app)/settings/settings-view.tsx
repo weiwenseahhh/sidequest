@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Loading } from "@/components/loading";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clearSavedPages } from "@/components/service-worker";
@@ -482,7 +483,18 @@ function Account() {
   }
 
   return (
-    <Section title="Account">
+    <Section
+      title="Account"
+      intro={
+        <>
+          What&apos;s stored, who can see it and how stats are counted:{" "}
+          <Link href="/privacy" className="font-medium text-accent-text">
+            Privacy
+          </Link>
+          .
+        </>
+      }
+    >
       <SignOutButtonRow />
       <div className="space-y-3 border-t border-line pt-4">
         <h3 className="font-medium">Delete your account</h3>
