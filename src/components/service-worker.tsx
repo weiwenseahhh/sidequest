@@ -7,6 +7,9 @@ export function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
+    // Save the main pages again if they're missing (signing out removes them),
+    // so they open with no signal even if they haven't been visited since.
+    void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage("save-pages"));
   }, []);
   return null;
 }

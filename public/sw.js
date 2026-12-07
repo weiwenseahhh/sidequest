@@ -50,9 +50,13 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// The app asks for this when someone signs out or deletes their account.
 self.addEventListener("message", (event) => {
+  // When someone signs out or deletes their account.
   if (event.data === "clear-pages") event.waitUntil(caches.delete(PAGES));
+  // Each time the app opens signed in: put back any main page that's missing
+  // (signing out removes them all), and refresh them all once a day so the
+  // saved copies don't fall behind app updates.
+  if (event.data === "save-pages") event.waitUntil(savePagesIfNeeded());
 });
 
 self.addEventListener("fetch", (event) => {
@@ -121,24 +125,40 @@ function withTimeout(promise, ms) {
   });
 }
 
-async function precache() {
+const SAVED_AT = "/__saved-at";
+const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
+
+async function savePagesIfNeeded() {
+  const cache = await caches.open(PAGES);
+  const stamp = await cache.match(SAVED_AT);
+  const savedAt = stamp ? Number(await stamp.text()) : 0;
+  await precache({ onlyMissing: Date.now() - savedAt < REFRESH_EVERY_MS });
+}
+
+async function precache({ onlyMissing = false } = {}) {
   const cache = await caches.open(PAGES);
   const pages = [
     ...APP_PAGES.map((path) => [path, path]),
     ...PATTERNS.map(([, pattern]) => [pattern.replace(":id", SAMPLE_ID), pattern]),
   ];
+  let complete = true;
   await Promise.all(
     pages.map(async ([path, key]) => {
+      if (onlyMissing && (await cache.match(key))) return;
       try {
         const response = await fetch(path, { credentials: "same-origin" });
-        if (!isSaveable(response)) return; // e.g. signed out: sent to sign-in instead
+        if (!isSaveable(response)) {
+          complete = false; // e.g. signed out: sent to sign-in instead
+          return;
+        }
         await cache.put(key, response.clone());
         await saveFilesFor(response);
       } catch {
-        // No connection right now: it'll be saved on a later visit.
+        complete = false; // No connection right now: tried again next time.
       }
     }),
   );
+  if (complete && !onlyMissing) await cache.put(SAVED_AT, new Response(String(Date.now())));
 }
 
 /** Save the app files a page needs, so it can start up offline. */

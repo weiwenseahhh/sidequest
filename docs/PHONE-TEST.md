@@ -29,9 +29,10 @@ Before you start: the email templates are updated (README, setup step 6).
 - [ ] Every button is easy to hit with a thumb; nothing runs off the right edge.
 
 ## 5. No signal
-- [ ] With the app open once online, turn on **Airplane mode**.
+- [ ] Open the app online and wait about 10 seconds on the Board (it saves the main pages on the phone; after signing out and back in it saves them again). Then turn on **Airplane mode**.
 - [ ] Close the app fully and reopen it from the home screen → the Board opens with your data.
 - [ ] Open a project, tick a date, move a stage → the top says changes will sync.
+- [ ] Open the Clients tab and a client's Edit page.
 - [ ] Turn Airplane mode off → the note goes away; the computer shows the changes.
 
 ## 6. Look and feel
