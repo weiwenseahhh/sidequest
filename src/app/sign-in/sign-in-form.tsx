@@ -70,22 +70,7 @@ export function SignInForm() {
   }
 
   if (status.kind === "sent") {
-    return (
-      <div role="status" className="space-y-3">
-        <h2 className="font-heading text-xl font-semibold">Check your email</h2>
-        <p>
-          We sent a sign-in link to <strong className="break-all">{status.email}</strong>. Open it on
-          any device to sign in.
-        </p>
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={() => setStatus({ kind: "idle" })}
-        >
-          Use a different email
-        </button>
-      </div>
-    );
+    return <CheckEmail email={status.email} onBack={() => setStatus({ kind: "idle" })} />;
   }
 
   const busy = status.kind === "sending";
@@ -134,6 +119,80 @@ export function SignInForm() {
           {status.message}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * After the email is sent: open the link, or type the code from the email.
+ * The code matters for the app on a phone's home screen: tapping the link
+ * opens the phone's browser, which signs in there instead of in the app.
+ */
+function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const token = code.replace(/\s/g, "");
+    if (!/^\d{6,10}$/.test(token)) {
+      setError("Type the code from the email: just the numbers.");
+      return;
+    }
+    setChecking(true);
+    setError(null);
+    const { error } = await createClient().auth.verifyOtp({ email, token, type: "email" });
+    if (error) {
+      setChecking(false);
+      setError("That code didn't work. Check it against the latest email, or ask for a new one.");
+      return;
+    }
+    // A full page load, so the server sees the new sign-in straight away.
+    window.location.assign("/board");
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="font-heading text-xl font-semibold">Check your email</h2>
+      <p role="status">
+        We sent a sign-in link to <strong className="break-all">{email}</strong>. Open it on any device to sign
+        in.
+      </p>
+      <form onSubmit={verify} className="space-y-3 border-t border-line pt-4">
+        <label htmlFor="code" className="block font-medium">
+          Or type the code from the email
+        </label>
+        <p className="-mt-2 text-sm text-muted">
+          Best if you added Sidequest to your home screen: the link would open your browser instead.
+        </p>
+        <input
+          id="code"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setError(null);
+          }}
+          className="input tracking-[0.3em] tabular-nums"
+          placeholder="123456"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "code-error" : undefined}
+        />
+        {error && (
+          <p id="code-error" role="alert" className="text-sm text-overdue">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn-primary w-full" disabled={checking}>
+          {checking ? "Checking…" : "Sign in with code"}
+        </button>
+      </form>
+      <button type="button" className="btn-secondary w-full" onClick={onBack}>
+        Use a different email
+      </button>
     </div>
   );
 }
